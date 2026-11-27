@@ -311,7 +311,7 @@ static int page_visible(uint32_t i)
         return motion_has_lanes(TSEL) || (!ui.home && ui.page == i);
     if (PAGES[i].fam == FAM_ENV && native_titles(FAM_ENV))   /* (the track's ADSR, ENV DEST: nothing there) */
         return 0;
-    if(PAGES[i].scope==SC_DRUM || PAGES[i].scope==SC_DRUMHIT || PAGES[i].scope==SC_LANEMS)return drum_track(TSEL);
+    if(PAGES[i].scope==SC_DRUM || PAGES[i].scope==SC_DRUMHIT)return drum_track(TSEL);
 #if MELODEE_M2K_ENGINES
     if (PAGES[i].own)                                  /* an engine's own page (FMTONE's, ANALOG4's) */
         return TSEL->eng_req == PAGES[i].own;

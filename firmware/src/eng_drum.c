@@ -327,20 +327,14 @@ static void step_to_grid(step_t *s)
 /* lanes hit since the UI last looked, a bit per lane and track: Stage flashes their names (ui_stage.c) */
 static volatile uint8_t drum_flash[NTRK];
 
-/* lane mute / solo (drum_lane_ms, the LANES M/S pages): live state, never stored (as track_solo). A lane sounds when it
- * is not muted and, if any lane of the track is soloed, is one of them. A muted lane is gated at its hit (a sequenced
- * step on any engine: seq.c; DRM's: drm_hit) and DRM also ramps its gain down, so a ringing tail is cut without a click */
+/* lane mute / solo (GLO layer, ui_layer.c: G4..G5 toggle a lane's mute, OCT+ held with the key solos it): live state, never
+ * stored (as track_solo). A lane sounds when it is not muted and, if any lane of the track is soloed, is one of them
+ * (a soloed lane sounds even if muted, as a track does). A silenced lane is gated at its hit (a sequenced step on any
+ * engine: seq.c; DRM's: drm_hit) and DRM also ramps its gain down, so a ringing tail is cut without a click */
 static uint32_t drum_lane_audible(uint32_t part, uint32_t lane)
 {
-    const int16_t *ms = drum_lane_ms[part % NTRK];
-    uint32_t any = 0, i;
-    if (ms[lane & 7u] == 1)
-        return 0;
-    if (ms[lane & 7u] == 2)
-        return 1;
-    for (i = 0; i < 8u; i++)
-        any |= ms[i] == 2;
-    return !any;
+    uint32_t m = drum_lane_mute[part % NTRK], s = drum_lane_solo[part % NTRK], b = 1u << (lane & 7u);
+    return s ? (s & b) != 0u : !(m & b);
 }
 
 /* --------------------------------------------------------------- the lanes --- */

@@ -724,4 +724,5 @@ static inline void reset_intended(void)         /* a reset on purpose (UBOOT, an
 
 /* GLO solo belongs to the mixer, independently of quick-layer effects. */
 static volatile uint8_t track_solo;
-static int16_t drum_lane_ms[NTRK][8];         /* a drum lane's live state, per track: 0 ON, 1 MUTE, 2 SOLO (LANES page; never stored) */
+static volatile uint8_t drum_lane_mute[NTRK];  /* a drum track's muted lanes (a bit a lane), latched: the GLO layer's G4..G5; never stored */
+static volatile uint8_t drum_lane_solo[NTRK];  /* .. its soloed lanes, only while their keys are held (OCT+ and the key) */

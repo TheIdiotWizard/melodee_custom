@@ -5,7 +5,8 @@
  * are its shortcuts and its map shows over the page. One table (LAYERS) drives the gesture, the keys, the knobs,
  * the LEDs and the overlay:
  *   GLO  SET   black keys 1..4 (F#3 G#3 A#3 C#4) T1..T4 MUTE (latched; lit = sounding), F3..B3 SOLO T1..T4 while
- *              held (HOLD cells, a corner triangle), C4 UNMUTE ALL, F4 TAP tempo; KNOB 1..4 T1..T4 LEVEL;
+ *              held (HOLD cells, a corner triangle), C4 UNMUTE ALL, F4 TAP tempo; on a DRUM track G4..G5 its lanes
+ *              KICK..BELL: a key MUTEs the lane (latched), OCT+ held with it SOLOs it (while held); KNOB 1..4 T1..T4 LEVEL;
  *              GLO + PLAY: from the top without stopping
  *   SCL  SET   any key: its note name is ROOT; KNOB 1..4 ROOT SCL CHRD VOIC (LY_SCL: the SCL page's first two,
  *              the CHORD page's two; QNT TRN stay on SCL); the LEDs show the root lit and the scale's notes blinking
@@ -39,6 +40,8 @@ static struct {
     uint8_t l, trk, oct;               /* SET: layer, snapshot track, OCT- / OCT+ pressed (bits) */
     int16_t v[9];                      /* the values when it opened: GLO mutes, levels, BPM; SCL ROOT..TRN, CHRD VOIC */
     uint32_t solo;                     /* GLO: the keys held that solo */
+    uint32_t lsolo;                    /* GLO: the lane keys held with OCT+ (a drum track's lane solos) */
+    uint8_t lmute;                     /* GLO: the selected track's lane mutes when it opened */
     uint32_t tap[4];                   /* GLO TAP: the last taps (fm1_ms) */
     uint8_t ntap, dt_l, dtap, rp_dirty;
     uint32_t dt_ms;
@@ -122,6 +125,7 @@ static void layer_opened(uint32_t l)
             lys.v[4u + k] = k < 2u ? TSEL->p[P_CHRD + k] : 0;
         }
     lys.v[8] = song.g[G_BPM];
+    lys.lmute = drum_lane_mute[song.sel % NTRK];
 }
 
 
@@ -231,10 +235,19 @@ static void layer_key(uint32_t l, uint32_t k)
             if (g + p < trk_n())                        /* (a track not in use: nothing) */
                 lys.solo |= 1u << k;                    /* (layer_masks: track_solo while held) */
         } else if (p == 4u) {
-            for (i = 0; i < NTRK; i++)
+            for (i = 0; i < NTRK; i++) {
                 trk[i].p[P_MUTE] = 0;
+                drum_lane_mute[i] = 0;                  /* (the drum lanes too) */
+            }
         } else if (p == 7u) {
             glo_tap();
+        } else if (p >= 8u && p < 8u + NLANE) {         /* G4..G5: the selected drum track's lanes */
+            if (drum_track(TSEL)) {
+                if ((fm1_in.buttons >> panel.btn[B_OCTUP]) & 1u)
+                    lys.lsolo |= 1u << k;               /* OCT+ held: solo while the key is */
+                else
+                    drum_lane_mute[song.sel % NTRK] ^= (uint8_t)(1u << (p - 8u));
+            }
         }
     } else if (l == LAYER_SCL) {
         TSEL->p[P_ROOT] = (int16_t)((k + 5u) % 12u);    /* the key's note name (F3 = F) */
@@ -244,7 +257,7 @@ static void layer_key(uint32_t l, uint32_t k)
 /* each pass: the keys the layer got now; then GLO's solo: the tracks of its keys still held (perform.c) */
 static void layer_keys(uint32_t keys)
 {
-    uint32_t k, l = layer_open() ? layer_open() : ui.layer, s = 0;
+    uint32_t k, l = layer_open() ? layer_open() : ui.layer, s = 0, ls = 0;
     for (k = 0; keys && k < 27u; k++)
         if ((keys >> k) & 1u)
             layer_key(l, k);
@@ -253,6 +266,13 @@ static void layer_keys(uint32_t keys)
         if ((lys.solo >> k) & 1u)
             s |= 1u << (trk_group() + key_place(k));
     track_solo = (uint8_t)s;
+    lys.lsolo &= kb_layer;                              /* the lane solos: the lane keys still held with OCT+ */
+    for (k = 0; k < 27u; k++)
+        if (((lys.lsolo >> k) & 1u) && !key_black(k) && key_place(k) >= 8u && key_place(k) < 8u + NLANE)
+            ls |= 1u << (key_place(k) - 8u);
+    for (k = 0; k < NTRK; k++)
+        drum_lane_solo[k] = 0;
+    drum_lane_solo[song.sel % NTRK] = (uint8_t)ls;
 }
 
 /* KNOB 1..4 in the open layer: its own (GLO levels), else the four of its page */
@@ -309,6 +329,7 @@ static uint32_t layer_oct(uint32_t pressed, uint32_t oct)
                 trk[lys.trk / NPART * NPART + k].p[P_LEVEL] = lys.v[4u + k];
             }
             song.g[G_BPM] = lys.v[8];
+            drum_lane_mute[lys.trk % NTRK] = lys.lmute;
             ui_message("MIX PUT BACK");
         } else {
             for (k = 0; k < 4u; k++)
@@ -337,7 +358,8 @@ static uint32_t layer_leds(void)
             uint32_t t = trk_group() + p;
             on = b ? t < trk_n() && glo_sounding(t) :
                  p < NPART ? t < trk_n() && (((lys.solo >> k) & 1u) | blink) : p == 4u ? blink :
-                 p == 7u && !song.g[G_CLOCK] && blink;
+                 p == 7u ? !song.g[G_CLOCK] && blink :
+                 p >= 8u && p < 8u + NLANE && drum_track(TSEL) && drum_lane_audible(song.sel, p - 8u);   /* (a lane sounding) */
         } else if (l == LAYER_SCL) {                    /* the root lit, the scale's notes blink */
             e = (k + 5u + 12u - root) % 12u;
             on = e == 0u || (((mask >> e) & 1u) && blink);
@@ -390,14 +412,14 @@ static void layer_scl(void)                             /* KNOB 2's scales as a 
     }
 }
 /* GLO held (docs/design: mock/r6_pages GLO): the keys as a keyboard: the black keys MUTE 1..4 (muted: red), the white
- * keys SOLO 1..4 (held: the track's colour), C unmutes all, the high F taps the tempo (an outside clock: dim). The
+ * keys SOLO 1..4 (held: the track's colour), C unmutes all (the drum lanes too), the high F taps the tempo (an outside clock: dim). The
  * selected track's four: 5..8 for a MIDI-only one */
 static void layer_glo_keys(int32_t h)
 {
     static const char *const WL[8] = {"Solo", "Solo", "Solo", "Solo", "Mute", "", "", "Tap"};
     static const uint8_t BX[NPART] = {0, 1, 2, 4};      /* black key t: between white BX and BX + 1 (F# G# A# C#) */
-    const int32_t kw = 28, x0 = 1, wy = 50, by = 6, bh = 40;
-    uint32_t i, g = trk_group();
+    uint32_t i, g = trk_group(), lanes = drum_track(TSEL);   /* (a drum track: the eight lanes' keys, G4..G5, under them) */
+    const int32_t kw = 28, x0 = 1, wy = lanes ? 30 : 50, by = lanes ? 2 : 6, bh = lanes ? 26 : 40, wh = lanes ? 38 : h - wy - 6;
     for (i = 0; i < 8u; i++) {                          /* the white keys: the solos' numerals, All (unmute), Tap */
         int32_t x = x0 + (int32_t)i * (kw + 1);
         int on = i < NPART && ((track_solo >> (g + i)) & 1u), none = !WL[i][0] || (i < NPART && g + i >= trk_n()),
@@ -405,9 +427,9 @@ static void layer_glo_keys(int32_t h)
         uint16_t f = on ? T_TRK(i) : none ? ux_mix(T_PANEL, T_SURF, 50) : T_SURF, ink = on ? T_INK : dim ? T_DIM :
                      i < NPART ? T_TRK(i) : T_TEXT;
         char d[2] = {(char)('1' + g + i), 0};
-        cv_rrect(x, wy, kw, h - wy - 6, 4, f, T_PANEL);
+        cv_rrect(x, wy, kw, wh, 4, f, T_PANEL);
         if (!none)
-            cv_text_c(x + kw / 2, ty_y(h - 26, i < NPART ? TY_TX : TY_LB), i < NPART ? TY_TX : TY_LB,
+            cv_text_c(x + kw / 2, ty_y(wy + wh - 20, i < NPART ? TY_TX : TY_LB), i < NPART ? TY_TX : TY_LB,
                       i < NPART ? d : i == 4u ? "All" : "Tap", ink, f);
     }
     for (i = 0; i < NPART; i++) {                       /* the black keys: the mutes (muted: red) */
@@ -420,8 +442,21 @@ static void layer_glo_keys(int32_t h)
             continue;
         }
         cv_rrect(x, by, 26, bh, 4, f, T_PANEL);
-        cv_icon_mid(x + 5, by + 12, 16, ICON_MUTE, m ? T_TEXT : T_SEC, f);
+        if (!lanes)
+            cv_icon_mid(x + 5, by + 12, 16, ICON_MUTE, m ? T_TEXT : T_SEC, f);
         cv_text_c(x + 13, ty_y(by + bh - 10, TY_LB), TY_LB, n, m ? T_TEXT : T_SEC, f);
+    }
+    if (lanes) {                                        /* the lanes: muted (red), soloed (held: the accent), cut by a solo (dim) */
+        uint32_t sel = song.sel % NTRK;
+        cv_text_c(120, ty_y(80, TY_LB), TY_LB, "LANES  OCT+ HELD: SOLO", T_SEC, T_PANEL);
+        for (i = 0; i < NLANE; i++) {
+            int32_t x = x0 + (int32_t)i * (kw + 1), ly = 90;
+            int m = (drum_lane_mute[sel] >> i) & 1u, so = (drum_lane_solo[sel] >> i) & 1u, au = (int)drum_lane_audible(sel, i);
+            uint16_t f = so ? T_ACCENT : m ? T_REC : au ? T_SURF : ux_mix(T_PANEL, T_SURF, 50),
+                     ink = so ? T_BG : m ? T_TEXT : au ? T_TEXT : T_DIM;
+            cv_rrect(x, ly, kw, h - ly - 6, 4, f, T_PANEL);
+            cv_text_c(x + kw / 2, ty_y(ly + (h - ly - 6) / 2, TY_LB), TY_LB, drum_lane_abbr(TSEL, i), ink, f);
+        }
     }
 }
 
@@ -702,7 +737,8 @@ static void draw_layer(void)
     if (l == LAYER_GLO)
         sig += track_solo * 31u + (uint32_t)song.g[G_CLOCK] * 5u + trk_n() * 40503u + trk_group() * 7u +
                (uint32_t)(trk[trk_group()].p[P_MUTE] | trk[trk_group() + 1u].p[P_MUTE] << 1 |
-                          trk[trk_group() + 2u].p[P_MUTE] << 2 | trk[trk_group() + 3u].p[P_MUTE] << 3) * 131u;
+                          trk[trk_group() + 2u].p[P_MUTE] << 2 | trk[trk_group() + 3u].p[P_MUTE] << 3) * 131u +
+               (drum_track(TSEL) ? 7919u + drum_lane_mute[song.sel % NTRK] * 977u + drum_lane_solo[song.sel % NTRK] * 53u : 0u);
     else if (l == LAYER_SCL)
         sig += (uint32_t)TSEL->p[P_SCALE] * 31u;
 

@@ -1202,8 +1202,6 @@ static void edit_param(uint32_t slot, int32_t steps)
         motion_unguard(f);
         return;
     }
-    if (pg->scope == SC_LANEMS)                           /* a lane's live state: nothing to save */
-        return;
     if (pg->scope == SC_GLOBAL && pg->id[slot] == G_BOOT) {   /* BOOT: the device's (settings), saved */
         settings_boot = (uint8_t)v;
         settings_save();

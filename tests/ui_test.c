@@ -4153,6 +4153,36 @@ static int test_quick_layers(void)
     key_up(white(2)); frame();
     bad += check("GLO + A3 held: SOLO T3 (the others muted), lasts while the key is held, not P_MUTE",
                  ok && !track_solo && !trk[0].p[P_MUTE] && !ui.layer);
+    {   /* a drum track: G4..G5 mute its lanes (latched), OCT+ held with the key solos it (while held), C4 clears, OCT- puts back */
+        uint32_t sel = song.sel % NTRK;
+        memset((void *)drum_lane_mute, 0, sizeof drum_lane_mute); memset((void *)drum_lane_solo, 0, sizeof drum_lane_solo);
+        set_engine_of(TSEL, ENGI_DRUM);
+        lay_combo(B_GLO, white(8)); key_up(white(8)); frame();
+        ok = drum_lane_mute[sel] == 1u && !drum_lane_audible(sel, 0) && drum_lane_audible(sel, 1) && ui.layer == LAYER_GLO;
+        a = leds_at(0);
+        ok &= !((a >> white(8)) & 1u) && ((a >> white(9)) & 1u);                     /* KICK dark, SNARE lit */
+        key_down(white(9)); frame(); key_up(white(9)); frame();                      /* SNARE too */
+        ok &= drum_lane_mute[sel] == 3u;
+        key_down(white(9)); frame(); key_up(white(9)); frame();                      /* .. and back */
+        ok &= drum_lane_mute[sel] == 1u;
+        btn_down(B_OCTUP); key_down(white(11)); frame();                             /* OCT+ + B4: solo HATCL while held */
+        ok &= drum_lane_solo[sel] == 8u && drum_lane_mute[sel] == 1u && drum_lane_audible(sel, 3) && !drum_lane_audible(sel, 1) &&
+              !drum_lane_audible(sel, 0);
+        key_up(white(11)); frame(); btn_up(B_OCTUP); frame();
+        ok &= !drum_lane_solo[sel] && drum_lane_audible(sel, 1) && !drum_lane_audible(sel, 0);
+        bad += check("GLO on a drum track: G4..G5 latch lane mutes (lit = sounding); OCT+ held with a key solos it, while held", ok);
+        key_down(white(4)); frame(); key_up(white(4)); frame();
+        ok = !drum_lane_mute[sel];
+        key_down(white(10)); frame(); key_up(white(10)); frame();
+        ok &= drum_lane_mute[sel] == 4u;
+        oct_back();
+        ok &= !drum_lane_mute[sel];
+        btn_up(B_GLO); frame();
+        bad += check("  C4 unmutes the lanes too; OCT- puts the lane mutes back as the layer opened", ok);
+        set_engine_of(TSEL, 3u);
+        lay_combo(B_GLO, white(8)); key_up(white(8)); btn_up(B_GLO); frame();
+        bad += check("  a track that is not a drum track: the lane keys do nothing", !drum_lane_mute[sel] && !drum_lane_solo[sel]);
+    }
     song.g[G_BPM] = 100;
     btn_down(B_GLO); frame();
     for (i = 0; i < 3u; i++) { key_down(white(7)); frame(); key_up(white(7)); frames(480); }

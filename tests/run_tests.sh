@@ -292,7 +292,7 @@ if core; then
     t "retired synth identities, project/user patch preservation and favorites" engine_retirement_test -O2 $FW
     t "shipping engines: GOLANA FMTONE ENS WAV LOFI VOICE WHEEL DRUM; SAW PULS DUALVCO ANALOG4 PHYS NOISE CZ-1 TRIO PAR DYN NOIS retired; PRESETS round trip (shipping build)" engine_retirement_felucca:engine_retirement_test -O2 $FWS
     t "MONO2K, NOISE and Mini-Tone engines: presets, the first note after silence, the FILTER, CC 74 / 71, a relative MIDI MODE" m2k_test -O2 $FWS
-    t "DRM lane mute / solo: gating, per-track state, MUTE over SOLO" drum_lane_ms_test -O2 $FWS
+    t "DRM lane mute / solo: gating, per-track state, SOLO cuts the others" drum_lane_ms_test -O2 $FWS
     t "ENV > DRIVE: each voice's drive before its amp, its shapes, VEL, FUZZ's DC, the FX picker without DRIVE" drive_test -O2 $FWS
     t "MONO2K and Mini-Tone engines in the UI: the FILTER page (theirs only, not NOISE), FMTONE / ANALOG4's own pages" m2k_ui_test $FWS
     t "capture gating, derived caches and silent-track clocks" performance_test -DMELODEE_LEGACY_EXTRAS=1 -O2 $FW
