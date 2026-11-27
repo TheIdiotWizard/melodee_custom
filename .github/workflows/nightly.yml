@@ -2,7 +2,7 @@ name: Nightly builds
 
 on:
   push:
-    branches: [nightly]
+    branches: [nightly, feat/golana-env2-lane-ms]
   workflow_dispatch:
   workflow_call:
 
@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: nightly
+          ref: ${{ github.event_name == 'push' && github.ref_name || 'nightly' }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
