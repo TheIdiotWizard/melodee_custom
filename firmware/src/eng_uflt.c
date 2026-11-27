@@ -172,11 +172,31 @@ static void uflt_preset_loaded(track_t *t, uint32_t pi)
         {ENGI_FMTONE, 8, UF_M2K, 42, 43, 14, 0}, /* GROWL (bank sound): M2K chain, envelope opens */
         {ENGI_FMTONE, 10, 1, 43, 5, 0, 0},      /* FMPAD (MONO2K's): the same, darker */
         {ENGI_GOLANA, 0, UF_LP, 100, 20, 0, 0},   /* INIT */
-        {ENGI_GOLANA, 1, UF_LP, 42, 30, 0, 15},   /* FAT BASS: a round low-pass the ENV 2 opens */
-        {ENGI_GOLANA, 2, UF_LP, 30, 108, 0, 25},  /* ACID LINE: squelchy, resonant, gliding */
-        {ENGI_GOLANA, 3, UF_LP, 82, 30, 0, 55},   /* PWM LEAD */
-        {ENGI_GOLANA, 4, UF_LP, 100, 15, 0, 0},   /* SYNC PAD */
-        {ENGI_GOLANA, 5, UF_LP, 50, 10, 0, 0},    /* SUB BASS */
+        {ENGI_GOLANA, 1, UF_LP, 102, 62, 0, 0},   /* FAT BASS */
+        {ENGI_GOLANA, 2, UF_LP, 57, 127, 0, 0},   /* ACID LINE */
+        {ENGI_GOLANA, 3, UF_LP, 96, 29, 0, 0},   /* GLIDE LEAD */
+        {ENGI_GOLANA, 4, UF_LP, 100, 11, 0, 0},   /* UNISON SAW */
+        {ENGI_GOLANA, 5, UF_LP, 100, 11, 0, 0},   /* SYNC PAD */
+        {ENGI_GOLANA, 6, UF_LP, 88, 53, 0, 0},   /* BRIGHT ARP */
+        {ENGI_GOLANA, 7, UF_LP, 81, 11, 0, 0},   /* 80S BRASS */
+        {ENGI_GOLANA, 8, UF_LP, 104, 11, 0, 0},   /* ORGAN */
+        {ENGI_GOLANA, 9, UF_LP, 69, 11, 0, 0},   /* SOFT PAD */
+        {ENGI_GOLANA, 10, UF_LP, 72, 11, 0, 0},   /* PHASE PAD */
+        {ENGI_GOLANA, 11, UF_LP, 81, 11, 0, 0},   /* SLOW ARP */
+        {ENGI_GOLANA, 12, UF_LP, 107, 11, 0, 0},   /* SOFT BELLS */
+        {ENGI_GOLANA, 13, UF_LP, 38, 68, 0, 0},   /* DRONE */
+        {ENGI_GOLANA, 14, UF_LP, 76, 11, 0, 0},   /* WARM LEAD */
+        {ENGI_GOLANA, 15, UF_LP, 44, 29, 0, 0},   /* DARK UNISON */
+        {ENGI_GOLANA, 16, UF_LP, 58, 74, 0, 0},   /* S&H TEXTURE */
+        {ENGI_GOLANA, 17, UF_LP, 62, 29, 0, 0},   /* SUB BASS */
+        {ENGI_GOLANA, 18, UF_LP, 61, 29, 0, 0},   /* REESE */
+        {ENGI_GOLANA, 19, UF_LP, 82, 11, 0, 0},   /* POLY CHORUS */
+        {ENGI_GOLANA, 20, UF_LP, 74, 11, 0, 0},   /* OLD STRINGS */
+        {ENGI_GOLANA, 21, UF_LP, 79, 11, 0, 0},   /* WORN TAPE */
+        {ENGI_GOLANA, 22, UF_LP, 92, 29, 0, 0},   /* DRIFT LEAD */
+        {ENGI_GOLANA, 23, UF_LP, 83, 43, 0, 0},   /* SUB ARP */
+        {ENGI_GOLANA, 24, UF_LP, 61, 11, 0, 0},   /* AGED PAD */
+        {ENGI_GOLANA, 25, UF_LP, 114, 11, 0, 0},   /* SUPERSAW */
     };
     for (uint32_t k = 0; k < NELEM(F); k++)
         if (F[k].eng == t->eng_req && F[k].preset == pi) {

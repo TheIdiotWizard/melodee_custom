@@ -319,29 +319,71 @@ static void gol_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     }
 }
 
-/* the sounds: EDIT 1 (WAVE CTRL1 CTRL2 LFO1), EDIT 2 (WAVE2 MOD SEMI TUNE), ADSR (ENV), ENV > FLT, mono; their other
- * controls in GOL_X (gol_track_loaded), their FILTER in eng_uflt.c's table. Golana's own factory sounds' oscillator
- * settings (golana_factory.c), the filter and its EG as the FILTER page and ENV 2 here */
+/* the sounds: INIT and Golana's 25 factory sounds with the settings sloop_custom's golana_presets.h gives them (WAVE CTRL1
+ * CTRL2 LFO1, WAVE2 MOD SEMI TUNE, the amp ADSR, ENV > FLT, mono); their mixer, SUB, DRIFT and extras (glide, voice mode,
+ * LFO) in GOL_X, their FILTER (its cutoff and resonance taken from the track FILTER values sloop_custom carries) in
+ * eng_uflt.c's table. Not carried: the sends, arpeggiator and filter key tracking; ENV 2 follows ENV (all 0) */
 static const preset_t GOLANA_PRESETS[] = {
     {"INIT", {0, 0, 0, 60, 0, 0, 0, 0}, {0, 64, 127, 40}, 0, 0},
-    {"FAT BASS", {0, 0, 0, 60, 1, 0, -12, 0}, {0, 80, 115, 45}, 34, 1},
-    {"ACID LINE", {0, 0, 0, 60, 0, 0, 0, 0}, {0, 90, 127, 40}, 46, 1},
-    {"PWM LEAD", {1, 35, 40, 45, 0, 0, 7, 6}, {10, 64, 120, 55}, 18, 1},
-    {"SYNC PAD", {0, 0, 0, 60, 0, 2, 5, 0}, {45, 90, 105, 85}, 30, 0},
-    {"SUB BASS", {2, 20, 0, 60, 0, 0, 0, 0}, {0, 70, 120, 40}, 24, 1},
+    {"FAT BASS", {0, 0, 0, 60, 1, 0, -12, 0}, {0, 80, 115, 45}, 0, 1},
+    {"ACID LINE", {0, 0, 0, 60, 0, 0, 0, 0}, {0, 88, 0, 61}, 52, 1},
+    {"GLIDE LEAD", {1, 35, 40, 45, 0, 0, 7, 6}, {10, 64, 120, 55}, 0, 1},
+    {"UNISON SAW", {0, 0, 0, 60, 0, 0, -12, 0}, {5, 64, 120, 60}, 0, 0},
+    {"SYNC PAD", {0, 0, 0, 60, 0, 2, 5, 0}, {45, 90, 105, 85}, 0, 0},
+    {"BRIGHT ARP", {1, 25, 0, 60, 0, 0, 12, 0}, {0, 78, 0, 60}, 0, 0},
+    {"80S BRASS", {0, 0, 0, 60, 0, 0, 0, 9}, {50, 90, 112, 65}, 0, 0},
+    {"ORGAN", {1, 0, 0, 60, 1, 0, 12, 0}, {2, 60, 127, 30}, 0, 0},
+    {"SOFT PAD", {2, 12, 0, 30, 0, 0, 0, 10}, {92, 100, 120, 105}, 0, 0},
+    {"PHASE PAD", {0, 0, 0, 60, 0, 0, 0, 7}, {88, 100, 118, 102}, 0, 0},
+    {"SLOW ARP", {3, 18, 0, 60, 2, 0, 12, 0}, {15, 92, 40, 85}, 0, 0},
+    {"SOFT BELLS", {3, 10, 0, 60, 2, 0, 19, -14}, {0, 108, 0, 104}, 0, 0},
+    {"DRONE", {0, 0, 0, 15, 0, 0, -12, 5}, {100, 100, 127, 108}, 0, 0},
+    {"WARM LEAD", {2, 22, 0, 60, 2, 0, 12, 0}, {30, 64, 120, 70}, 0, 1},
+    {"DARK UNISON", {0, 0, 0, 60, 0, 0, -12, 0}, {95, 100, 124, 105}, 0, 0},
+    {"S&H TEXTURE", {1, 55, 35, 60, 0, 0, 7, 0}, {40, 100, 110, 95}, 0, 0},
+    {"SUB BASS", {0, 0, 0, 60, 0, 0, 0, 0}, {0, 80, 118, 45}, 0, 1},
+    {"REESE", {0, 0, 0, 60, 0, 0, 0, 16}, {4, 64, 124, 55}, 0, 1},
+    {"POLY CHORUS", {1, 30, 35, 42, 0, 0, 0, 0}, {8, 90, 110, 80}, 0, 0},
+    {"OLD STRINGS", {0, 0, 0, 60, 0, 0, 12, 4}, {86, 100, 120, 100}, 0, 0},
+    {"WORN TAPE", {2, 18, 0, 60, 0, 0, 12, 0}, {4, 104, 70, 92}, 0, 0},
+    {"DRIFT LEAD", {0, 0, 0, 60, 1, 0, 7, 0}, {6, 64, 122, 60}, 0, 1},
+    {"SUB ARP", {1, 40, 0, 60, 0, 0, 0, 0}, {0, 76, 0, 58}, 0, 0},
+    {"AGED PAD", {0, 0, 0, 60, 0, 0, 0, 6}, {98, 100, 122, 108}, 0, 0},
+    {"SUPERSAW", {0, 0, 0, 60, 0, 0, 0, 11}, {4, 64, 124, 72}, 0, 0},
 };
 typedef struct {
     uint8_t mix1, mix2, noise, fold, subtype, sub, drift;   /* OSC1 OSC2 NOISE FOLD, SUB TYPE SUB DRIFT */
     uint8_t env2[4];                                        /* ENV 2: ATK DEC SUS REL (all 0: it follows ENV) */
     int8_t shp;                                             /* ENV DEST's SHP */
+    int16_t ex[12];                                         /* up to six (track parameter id + 1, value) pairs: glide, voice mode, LFO */
 } gol_x_t;
 static const gol_x_t GOL_X[NELEM(GOLANA_PRESETS)] = {
-    {127, 0, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0},
-    {127, 100, 0, 0, 0, 0, 0, {0, 75, 25, 50}, 0},
-    {127, 0, 0, 0, 0, 0, 0, {0, 68, 1, 55}, 0},
-    {127, 70, 0, 0, 0, 0, 0, {0, 80, 60, 50}, 0},
-    {30, 127, 0, 0, 0, 0, 12, {85, 100, 40, 95}, 0},
-    {127, 0, 0, 0, 2, 100, 20, {0, 60, 50, 40}, 0},
+    {127, 0, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* INIT */
+    {127, 100, 0, 0, 1, 116, 0, {0, 0, 0, 0}, 0, {P_GLIDE + 1, 15}},   /* FAT BASS */
+    {127, 0, 40, 0, 1, 113, 53, {0, 0, 0, 0}, 0, {P_GLIDE + 1, 25, P_VOICE + 1, V_MONO}},   /* ACID LINE */
+    {127, 70, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {P_GLIDE + 1, 55}},   /* GLIDE LEAD */
+    {127, 80, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {P_VOICE + 1, 3, P_DETUNE + 1, 70, P_GLIDE + 1, 10}},   /* UNISON SAW */
+    {30, 127, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* SYNC PAD */
+    {127, 45, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* BRIGHT ARP */
+    {127, 110, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* 80S BRASS */
+    {127, 90, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* ORGAN */
+    {127, 60, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* SOFT PAD */
+    {127, 100, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* PHASE PAD */
+    {127, 50, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* SLOW ARP */
+    {127, 0, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* SOFT BELLS */
+    {127, 110, 40, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* DRONE */
+    {127, 35, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {P_GLIDE + 1, 40}},   /* WARM LEAD */
+    {127, 70, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {P_VOICE + 1, 3, P_DETUNE + 1, 55}},   /* DARK UNISON */
+    {127, 40, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {P_LRATE + 1, 103, P_LWAVE + 1, 4, P_LD_PIT + 1, 2, P_LD_SHP + 1, 1, P_LD_AMP + 1, 9, P_LSYNC + 1, 9}},   /* S&H TEXTURE */
+    {127, 0, 0, 0, 0, 110, 12, {0, 0, 0, 0}, 0, {P_GLIDE + 1, 12}},   /* SUB BASS */
+    {127, 120, 0, 0, 2, 100, 30, {0, 0, 0, 0}, 0, {P_GLIDE + 1, 20}},   /* REESE */
+    {127, 0, 0, 0, 0, 70, 25, {0, 0, 0, 0}, 0, {0}},   /* POLY CHORUS */
+    {127, 80, 0, 0, 0, 0, 70, {0, 0, 0, 0}, 0, {0}},   /* OLD STRINGS */
+    {127, 22, 0, 0, 2, 45, 110, {0, 0, 0, 0}, 0, {P_LRATE + 1, 51, P_LWAVE + 1, 4, P_LD_PIT + 1, 1}},   /* WORN TAPE */
+    {127, 55, 0, 0, 0, 0, 55, {0, 0, 0, 0}, 0, {P_GLIDE + 1, 45}},   /* DRIFT LEAD */
+    {127, 0, 0, 0, 0, 85, 18, {0, 0, 0, 0}, 0, {0}},   /* SUB ARP */
+    {127, 100, 18, 0, 3, 40, 127, {0, 0, 0, 0}, 0, {0}},   /* AGED PAD */
+    {127, 120, 0, 0, 4, 35, 20, {0, 0, 0, 0}, 0, {P_VOICE + 1, 3, P_DETUNE + 1, 88, P_GLIDE + 1, 18}},   /* SUPERSAW */
 };
 /* the sound a track just loaded (ui.c apply_preset_to, tests/hostsim.c): its other controls (the common part of a sound
  * load has set them to TP's defaults) */
@@ -361,6 +403,9 @@ static void gol_track_loaded(track_t *t)
         t->p[P_SUS2] = x->env2[2];
         t->p[P_REL2] = x->env2[3];
         t->p[P_ED_SHP] = x->shp;
+        for (uint32_t k = 0; k < 6u; k++)
+            if (x->ex[2u * k])
+                t->p[x->ex[2u * k] - 1] = x->ex[2u * k + 1u];
     }
 }
 

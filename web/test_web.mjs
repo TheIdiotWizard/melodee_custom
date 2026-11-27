@@ -497,8 +497,8 @@ async function editorMiniTone() {
   await rq(E.req.preset(14, 1));                 /* GOLANA FAT BASS: its FILTER and the slots' controls */
   d = E.parse[C.DUMP](await rq(E.req.dump()), info);
   const mx = await desc(61);
-  ok(d.engine === 14 && mx.label === "OSC1" && d.p[33] === 1 && d.p[34] === 42 && d.p[35] === 30,
-     "editor: GOLANA FAT BASS: its mixer controls described, its FILTER LP 42 30");
+  ok(d.engine === 14 && mx.label === "OSC1" && d.p[33] === 1 && d.p[34] === 102 && d.p[35] === 62,
+     "editor: GOLANA FAT BASS: its mixer controls described, its FILTER LP 102 62");
   await rq(E.req.preset(29, 0));                 /* FMTONE: the slots are its own again, the FILTER OFF */
   d = E.parse[C.DUMP](await rq(E.req.dump()), info);
   ok((await desc(61)).label !== "OSC1" && d.p[33] === 0, "editor: back on FMTONE the operator slots are its own, the FILTER OFF");
@@ -516,7 +516,7 @@ function mockTables() {
     const m1 = E.makeMockDevice({ auto: false, m2k: true });
     m1.stop();
     ok([2, 6, 9, 11, 12, 16, 19, 22, 24, 25, 26, 28, 30, 31].every((i) => m1.tables.ENG[i].name === "-" && !m1.tables.ENG[i].presets.length) &&
-       m1.tables.ENG[14].name + m1.tables.ENG[14].presets.length === "GOLANA6" && m1.tables.ENG[5].name + m1.tables.ENG[5].presets.length === "VOICE4" &&
+       m1.tables.ENG[14].name + m1.tables.ENG[14].presets.length === "GOLANA26" && m1.tables.ENG[5].name + m1.tables.ENG[5].presets.length === "VOICE4" &&
        m1.tables.ENG.slice(22).map((e) => e.name + e.presets.length).join() === "-0,ENS5,-0,-0,-0,WAV5,-0,FMTONE18,-0,-0",
        "editor: shipping firmware: PHASE TRIO PHYS NOISE FM6 PROPHET SAW PULS PAR DYN NOIS DUALVCO ANALOG4 retired (numbers reserved), GOLANA at 14, VOICE at 5, ENS WAV at 23, 27, FMTONE at 29");
     ok([[2, "PHASE", 6], [3, "LOFI", 5], [5, "VOICE", 4], [6, "TRIO", 5], [9, "PHYS", 8]].every(([i, n, k]) =>

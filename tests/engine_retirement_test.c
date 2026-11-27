@@ -20,7 +20,7 @@ int main(void)
     {
         static const struct { uint8_t e, n; const char *name; } back[] = {
 #if MELODEE_M2K_ENGINES
-            {14, 6, "GOLANA"}, {23, 5, "ENS"}, {27, 5, "WAV"},
+            {14, 26, "GOLANA"}, {23, 5, "ENS"}, {27, 5, "WAV"},
             {29, 18, "FMTONE"}, {5, 4, "VOICE"},
 #else
             {2, 6, "PHASE"}, {5, 4, "VOICE"}, {6, 5, "TRIO"},
@@ -78,7 +78,7 @@ int main(void)
             set_engine_of(TSEL,ENGI_FMTONE);apply_preset_to(TSEL,6);
             bad+=check("a preset sets its FILTER: FMTONE RESO PLUCK a low-pass, its preset 0 OFF; GOLANA FAT BASS low-pass",
                        TSEL->p[P_FMODE]==1 && TSEL->p[P_FCUT]==60 && TSEL->p[P_FRES]==90 && (apply_preset_to(TSEL,0),TSEL->p[P_FMODE]==0) &&
-                       (set_engine_of(TSEL,ENGI_GOLANA),apply_preset_to(TSEL,1),TSEL->p[P_FMODE]==1 && TSEL->p[P_FCUT]==42 && TSEL->p[P_FRES]==30));
+                       (set_engine_of(TSEL,ENGI_GOLANA),apply_preset_to(TSEL,1),TSEL->p[P_FMODE]==1 && TSEL->p[P_FCUT]==102 && TSEL->p[P_FRES]==62));
         }
 #endif
     }

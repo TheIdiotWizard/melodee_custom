@@ -124,7 +124,8 @@ int main(void)
             setup(ENG7[k], pi);
             trk[0].p[P_REL] = 20;
             trk_note_on(&trk[0], 60, 110);
-            int32_t fresh = render_peak(FS / 20u, 0);   /* (NOISE: a noise's peak varies, its level does not) */
+            uint32_t win = e->presets[pi].env[0] > 64u ? FS / 4u : FS / 20u;   /* (a slow attack: a longer look; its first 50 ms hold the note's random start phase) */
+            int32_t fresh = render_peak(win, 0);   /* (NOISE: a noise's peak varies, its level does not) */
             render_peak(FS / 4u, 0);
             trk_note_off(&trk[0], 60);
             uint32_t idle = 0;
@@ -133,7 +134,7 @@ int main(void)
                 idle = held() ? 0 : idle + 1u;
             }
             trk_note_on(&trk[0], 60, 110);
-            int32_t again = render_peak(FS / 20u, 0);
+            int32_t again = render_peak(win, 0);
             if (!idle || again > fresh + fresh / 4) {
                 printf("m2k: %s %s first note %d, after silence %d (idle %u)\n", NAME[k], e->presets[pi].name,
                        (int)fresh, (int)again, idle);
