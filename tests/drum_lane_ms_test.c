@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Kerem Kilic (Ellic Studio) */
-/* DRM lane mute / solo (eng_drum.c drum_lane_audible, drum_lane_ms; the LANE M/S pages), on the host:
+/* DRM lane mute / solo (eng_drum.c drum_lane_audible, drum_lane_ms; the LANES M/S pages), on the host:
  * a muted lane makes no sound, a soloed lane silences the others, ON restores, the state is per track and the
  * pages show on a drum track only.   build/host/drum_lane_ms_test */
 #define main hostsim_main

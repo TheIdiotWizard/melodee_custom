@@ -724,7 +724,9 @@ static int32_t env_tick(track_t *t, voice_t *v)
 static int32_t env2_tick(const track_t *t, voice_t *v, int32_t amp_env)
 {
     const int16_t *p = t->p;
-    if (!(p[P_ATK2] | p[P_DEC2] | p[P_SUS2] | p[P_REL2])) {       /* linked */
+    /* linked: all four 0, or the old operator slots' defaults (127 127 127 0) a project or preset made before ENV 2 holds */
+    if (!(p[P_ATK2] | p[P_DEC2] | p[P_SUS2] | p[P_REL2]) ||
+        (p[P_ATK2] == 127 && p[P_DEC2] == 127 && p[P_SUS2] == 127 && !p[P_REL2])) {
         v->env2 = v->env;
         v->stage2 = v->stage;
         v->pstage = v->stage;

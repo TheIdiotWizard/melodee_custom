@@ -282,7 +282,7 @@ async function editorMock() {
     const md = [];
     for (let i = 49; i < 61; i++) md.push(E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))));
     ok(md.map((d) => d.label).join() === "SRC1,DST1,AMT1,SRC2,DST2,AMT2,SRC3,DST3,AMT3,SRC4,DST4,AMT4"
-      && md[0].names.join() === "OFF,LFO,ENV,VEL,KEY,RAND,MODW,AT,EXPR,S&H,SLEW" && md[1].names.length === 21
+      && md[0].names.join() === "OFF,LFO,ENV,VEL,KEY,RAND,MODW,AT,EXPR,S&H,SLEW,ENV2" && md[1].names.length === 21
       && md[1].names[11] === "VIB" && md[1].names[19] === "E8" && md[1].names[20] === "DEPTH" && md[2].min === -64 && md[2].max === 63 && md.every((d) => d.def === 0),
       "editor: matrix parameters 49..60 over DESC (21 DST names)");
     await rq(E.req.set(0, 52, 1));
@@ -494,16 +494,14 @@ async function editorMiniTone() {
   ok(d.engine === 29 && d.preset === 6 && d.p[33] === 1 && d.p[34] === 60 && d.p[35] === 90 && d.p[62] === 55 && d.p[70] === 40 &&
      del.label === "DEL A" && fto.label === "FT B1" && fto.min === -64 && fto.unit === "ct",
      "editor: FMTONE RESO PLUCK: its FILTER (LP 60 90) and operator-slot controls (DEL A, FT B1 in cents)");
-  await rq(E.req.preset(31, 3));                 /* ANALOG4 WARM PAD */
+  await rq(E.req.preset(14, 1));                 /* GOLANA FAT BASS: its FILTER and the slots' controls */
   d = E.parse[C.DUMP](await rq(E.req.dump()), info);
-  const f2 = await desc(77);
-  await rq(E.req.set(0, 77, 9));                 /* F2MD 0..5: clamped */
+  const mx = await desc(61);
+  ok(d.engine === 14 && mx.label === "OSC1" && d.p[33] === 1 && d.p[34] === 42 && d.p[35] === 30,
+     "editor: GOLANA FAT BASS: its mixer controls described, its FILTER LP 42 30");
+  await rq(E.req.preset(29, 0));                 /* FMTONE: the slots are its own again, the FILTER OFF */
   d = E.parse[C.DUMP](await rq(E.req.dump()), info);
-  ok(f2.label === "F2MD" && f2.names.join() === "LP-S,BP-S,HP-S,LP-P,BP-P,HP-P" && d.p[33] === 1 && d.p[35] === 20 && d.p[73] === 25 && d.p[77] === 5,
-     "editor: ANALOG4 WARM PAD: FLT 2's MODE described and clamped, its FILTER and F1EN set");
-  await rq(E.req.preset(22, 0));                 /* SAW: the slots TP's again, the FILTER OFF */
-  d = E.parse[C.DUMP](await rq(E.req.dump()), info);
-  ok((await desc(77)).label !== "F2MD" && d.p[33] === 5 && d.p[34] === 24 && d.p[35] === 48 && d.p[36] === 20, "editor: back on SAW (ACID) the operator slots are TP's, its FILTER M2K 24 48 DIST +20");
+  ok((await desc(61)).label !== "OSC1" && d.p[33] === 0, "editor: back on FMTONE the operator slots are its own, the FILTER OFF");
   done();
 }
 
@@ -517,10 +515,10 @@ function mockTables() {
        "editor: NOISE and CZ-1 retired with their original IDs reserved");
     const m1 = E.makeMockDevice({ auto: false, m2k: true });
     m1.stop();
-    ok([2, 6, 12, 16, 19, 25, 26, 28].every((i) => m1.tables.ENG[i].name === "-" && !m1.tables.ENG[i].presets.length) &&
-       m1.tables.ENG[11].name + m1.tables.ENG[11].presets.length === "NOISE4" && m1.tables.ENG[5].name + m1.tables.ENG[5].presets.length === "VOX7" &&
-       m1.tables.ENG.slice(22).map((e) => e.name + e.presets.length).join() === "SAW7,ENS5,PULS4,-0,-0,WAV5,-0,FMTONE18,DUALVCO6,ANALOG44",
-       "editor: shipping firmware: PROPHET FM6 PHASE TRIO PAR DYN NOIS retired (numbers reserved), VOX at 5 (VOICE's), NOISE at 11, SAW ENS PULS WAV at 22, 23, 24, 27, FMTONE DUALVCO ANALOG4 at 29..31");
+    ok([2, 6, 9, 11, 12, 16, 19, 22, 24, 25, 26, 28, 30, 31].every((i) => m1.tables.ENG[i].name === "-" && !m1.tables.ENG[i].presets.length) &&
+       m1.tables.ENG[14].name + m1.tables.ENG[14].presets.length === "GOLANA6" && m1.tables.ENG[5].name + m1.tables.ENG[5].presets.length === "VOICE4" &&
+       m1.tables.ENG.slice(22).map((e) => e.name + e.presets.length).join() === "-0,ENS5,-0,-0,-0,WAV5,-0,FMTONE18,-0,-0",
+       "editor: shipping firmware: PHASE TRIO PHYS NOISE FM6 PROPHET SAW PULS PAR DYN NOIS DUALVCO ANALOG4 retired (numbers reserved), GOLANA at 14, VOICE at 5, ENS WAV at 23, 27, FMTONE at 29");
     ok([[2, "PHASE", 6], [3, "LOFI", 5], [5, "VOICE", 4], [6, "TRIO", 5], [9, "PHYS", 8]].every(([i, n, k]) =>
        m0.tables.ENG[i].name === n && m0.tables.ENG[i].presets.length === k),
        "editor: Felucca's PHASE, LOFI, VOICE, TRIO and PHYS restored with their original IDs");

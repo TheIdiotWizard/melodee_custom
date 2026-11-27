@@ -305,7 +305,14 @@ static const param_desc_t TP[P_COUNT] = {
                 [P_FM##k##_SUS] = PD("SUS", F_PCT, 0, 127, 127), \
                 [P_FM##k##_REL] = PD("REL", F_TIME, 0, 127, 0), \
                 [P_FM##k##_LEVEL] = PD("LVL", F_PCT, 0, 127, 127)
-    FMOP(1), FMOP(2), FMOP(3), FMOP(4),
+    FMOP(1), FMOP(2),
+    /* slots 3 and 4: four of their controls are ENV 2's (P_ATK2 P_DEC2 P_SUS2 P_REL2, core.h), which start at 0 (follow ENV) */
+    [P_FM3_ATK] = PD("ATK", F_TIME, 0, 127, 0), [P_FM3_DEC] = PD("DEC", F_TIME, 0, 127, 0),
+    [P_FM3_SUS] = PD("SUS", F_PCT, 0, 127, 0), [P_FM3_REL] = PD("REL", F_TIME, 0, 127, 0),
+    [P_FM3_LEVEL] = PD("LVL", F_PCT, 0, 127, 0),
+    [P_FM4_ATK] = PD("ATK", F_TIME, 0, 127, 0), [P_FM4_DEC] = PD("DEC", F_TIME, 0, 127, 0),
+    [P_FM4_SUS] = PD("SUS", F_PCT, 0, 127, 0), [P_FM4_REL] = PD("REL", F_TIME, 0, 127, 0),
+    [P_FM4_LEVEL] = PD("LVL", F_PCT, 0, 127, 127),
 #undef FMOP
     [P_FXSEND] = PD("SEND", F_PCT, 0, 127, 0),
     [P_FXSEND2] = PD("SEND 2", F_PCT, 0, 127, 0),
@@ -773,8 +780,8 @@ static const page_t PAGES[] = {
     {"OP LEVEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_LEVEL, P_FM2_LEVEL, P_FM3_LEVEL, P_FM4_LEVEL}},
     {"LANES", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, P_LN2, P_LN3}},
     {"LANES 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN4, P_LN5, P_LN6, P_LN7}},
-    {"LANE M/S", FAM_EDIT, SC_LANEMS, GR_NONE, {0, 1, 2, 3}},          /* each lane ON / MUTE / SOLO, live (drum_lane_ms) */
-    {"LANE M/S 2", FAM_EDIT, SC_LANEMS, GR_NONE, {4, 5, 6, 7}},
+    {"LANES M/S", FAM_EDIT, SC_LANEMS, GR_NONE, {0, 1, 2, 3}},          /* each lane ON / MUTE / SOLO, live (drum_lane_ms) */
+    {"LANES M/S 2", FAM_EDIT, SC_LANEMS, GR_NONE, {4, 5, 6, 7}},
     {"VOICE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, P_GLIDE, P_GLMODE, P_PRIO}},
     {"VOICE 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_ALLOC, P_DETUNE, P_PAN, P_MUTE}},
     {"VOICE 3", FAM_EDIT, SC_TRACK, GR_NONE, {P_SPRD, 0xFF, 0xFF, 0xFF}},

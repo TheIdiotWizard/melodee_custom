@@ -327,7 +327,7 @@ static void step_to_grid(step_t *s)
 /* lanes hit since the UI last looked, a bit per lane and track: Stage flashes their names (ui_stage.c) */
 static volatile uint8_t drum_flash[NTRK];
 
-/* lane mute / solo (drum_lane_ms, the LANE M/S pages): live state, never stored (as track_solo). A lane sounds when it
+/* lane mute / solo (drum_lane_ms, the LANES M/S pages): live state, never stored (as track_solo). A lane sounds when it
  * is not muted and, if any lane of the track is soloed, is one of them. A muted lane is gated at its hit (a sequenced
  * step on any engine: seq.c; DRM's: drm_hit) and DRM also ramps its gain down, so a ringing tail is cut without a click */
 static uint32_t drum_lane_audible(uint32_t part, uint32_t lane)
