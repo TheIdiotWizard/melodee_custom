@@ -46,7 +46,7 @@ static const param_desc_t GOL_TD[P_FM4_LEVEL - P_FM1_ATK + 1] = {
     [GOL_MIX2 - P_FM1_ATK] = {"OSC2", F_PCT, 0, 127, 0, 0, 0},
     [GOL_NOISE - P_FM1_ATK] = {"NOISE", F_PCT, 0, 127, 0, 0, 0},
     [GOL_FOLD - P_FM1_ATK] = {"FOLD", F_PCT, 0, 127, 0, 0, 0},
-    [GOL_SUBTYPE - P_FM1_ATK] = {"SUBTYP", F_ENUM, 0, 7, 0, N_GOL_SUB, 0},
+    [GOL_SUBTYPE - P_FM1_ATK] = {"SUBT", F_ENUM, 0, 7, 0, N_GOL_SUB, 0},
     [GOL_SUB - P_FM1_ATK] = {"SUB", F_PCT, 0, 127, 0, 0, 0},
     [GOL_DRIFT - P_FM1_ATK] = {"DRIFT", F_PCT, 0, 127, 0, 0, 0},
 };

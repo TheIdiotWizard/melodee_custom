@@ -2213,8 +2213,8 @@ function makeMockDevice(opt = {}) {
       presets:[P("MIDI Track",[1,0,0,0,0,0,0,0],[0,0,0,0],0)]});
   /* 14: GOLANA (src/eng_golana.c): its mixer and sub / drift controls live in the operator slots (P_FM1_ATK 61 ..) */
   const GOLANA_ENG = { name: "GOLANA", titles: ["OSC 1", "OSC 2"], edit: [E("WAVE", ["SAW", "PULSE", "TRI", "SINE", "MORPH"], 0), D("CTRL1", F.INT, 0, 127, 0), D("CTRL2", F.INT, 0, 127, 0), D("LFO1", F.LFOHZ, 0, 127, 60), E("WAVE2", ["SAW", "SQR", "TRI", "MIX"], 0), E("MOD", ["OFF", "RING", "SYNC", "R+S"], 0), D("SEMI", F.SEMI, -24, 24, 0), D("TUNE", F.INT, -63, 63, 0, null, "ct")],
-    tdesc: { 61: D("OSC1", F.PCT, 0, 127, 127), 62: D("OSC2", F.PCT, 0, 127, 0), 63: D("SUB", F.PCT, 0, 127, 0), 64: D("NOISE", F.PCT, 0, 127, 0),
-             65: D("DRIFT", F.PCT, 0, 127, 0), 66: D("SUB O", F.PCT, 0, 127, 0), 67: D("SUB W", F.PCT, 0, 127, 0) },
+    tdesc: { 61: D("OSC1", F.PCT, 0, 127, 127), 62: D("OSC2", F.PCT, 0, 127, 0), 63: D("NOISE", F.PCT, 0, 127, 0), 64: D("FOLD", F.PCT, 0, 127, 0),
+             66: E("SUBT", ["-1 SQR", "-2 SQR", "-1 SINE", "-2 SINE", "-1 SAW", "-2 SAW", "-1 MIX", "-2 MIX"], 0), 67: D("SUB", F.PCT, 0, 127, 0), 68: D("DRIFT", F.PCT, 0, 127, 0) },
     presets: [P("INIT", [0, 0, 0, 60, 0, 0, 0, 0], [0, 64, 127, 40], 0, {flt: [1, 100, 20]}),
         P("FAT BASS", [0, 0, 0, 60, 1, 0, -12, 0], [0, 80, 115, 45], 1, {flt: [1, 42, 30]}),
         P("ACID LINE", [0, 0, 0, 60, 0, 0, 0, 0], [0, 90, 127, 40], 1, {flt: [1, 30, 108]}),
