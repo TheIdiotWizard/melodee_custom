@@ -47,7 +47,7 @@ static const char *const PRESET_CAT[NENGINES] = {
 #endif
 #if MELODEE_M2K_ENGINES                                 /* MONO2K's two (eng_m2k.c), Mini-Tone's FMTONE (eng_mt.c), GOLANA */
     [ENGI_SAW + 1u] = "PPPLS",                          /* ENS: MAJOR, MINOR, FIFTHS, OCT PULS, STRINGS */
-    [ENGI_GOLANA] = "OBBLLPURGPPUEPLPFBBKSKLUPL",   /* GOLANA: INIT, then Golana's 25 factory sounds */
+    [ENGI_GOLANA] = "OBBLLPRGPPEPLPFBBKSKLPL",   /* GOLANA: INIT, then Golana's factory sounds without its arpeggio sounds */
     [ENGI_WAV] = "PLLKB",                               /* WAV: WAVE PAD, SCAN LEAD, SYNC LEAD, LOFI KEYS, DIGI BASS */
     [ENGI_FMTONE] = "KEBRPLLEBKPFFFKEBP",               /* EPIANO, FMBELL, DXBASS, BRASS, GLASPAD, PLUCK / RESO PLUCK, FIFTH RING,
                                                          * GROWL, GLASSKY, FMPAD, DRONE, BUBBLES, ZAP */

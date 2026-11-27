@@ -516,7 +516,7 @@ function mockTables() {
     const m1 = E.makeMockDevice({ auto: false, m2k: true });
     m1.stop();
     ok([2, 6, 9, 11, 12, 16, 19, 22, 24, 25, 26, 28, 30, 31].every((i) => m1.tables.ENG[i].name === "-" && !m1.tables.ENG[i].presets.length) &&
-       m1.tables.ENG[14].name + m1.tables.ENG[14].presets.length === "GOLANA26" && m1.tables.ENG[5].name + m1.tables.ENG[5].presets.length === "VOICE4" &&
+       m1.tables.ENG[14].name + m1.tables.ENG[14].presets.length === "GOLANA23" && m1.tables.ENG[5].name + m1.tables.ENG[5].presets.length === "VOICE4" &&
        m1.tables.ENG.slice(22).map((e) => e.name + e.presets.length).join() === "-0,ENS5,-0,-0,-0,WAV5,-0,FMTONE18,-0,-0",
        "editor: shipping firmware: PHASE TRIO PHYS NOISE FM6 PROPHET SAW PULS PAR DYN NOIS DUALVCO ANALOG4 retired (numbers reserved), GOLANA at 14, VOICE at 5, ENS WAV at 23, 27, FMTONE at 29");
     ok([[2, "PHASE", 6], [3, "LOFI", 5], [5, "VOICE", 4], [6, "TRIO", 5], [9, "PHYS", 8]].every(([i, n, k]) =>

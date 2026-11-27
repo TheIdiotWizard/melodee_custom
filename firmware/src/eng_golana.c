@@ -319,7 +319,7 @@ static void gol_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     }
 }
 
-/* the sounds: INIT and Golana's 25 factory sounds with the settings sloop_custom's golana_presets.h gives them (WAVE CTRL1
+/* the sounds: INIT and Golana's factory sounds (not its three arpeggio sounds) with the settings sloop_custom's golana_presets.h gives them (WAVE CTRL1
  * CTRL2 LFO1, WAVE2 MOD SEMI TUNE, the amp ADSR, ENV > FLT, mono); their mixer, SUB, DRIFT and extras (glide, voice mode,
  * LFO) in GOL_X, their FILTER (its cutoff and resonance taken from the track FILTER values sloop_custom carries) in
  * eng_uflt.c's table. Not carried: the sends, arpeggiator and filter key tracking; ENV 2 follows ENV (all 0) */
@@ -330,12 +330,10 @@ static const preset_t GOLANA_PRESETS[] = {
     {"GLIDE LEAD", {1, 35, 40, 45, 0, 0, 7, 6}, {10, 64, 120, 55}, 0, 1},
     {"UNISON SAW", {0, 0, 0, 60, 0, 0, -12, 0}, {5, 64, 120, 60}, 0, 0},
     {"SYNC PAD", {0, 0, 0, 60, 0, 2, 5, 0}, {45, 90, 105, 85}, 0, 0},
-    {"BRIGHT ARP", {1, 25, 0, 60, 0, 0, 12, 0}, {0, 78, 0, 60}, 0, 0},
     {"80S BRASS", {0, 0, 0, 60, 0, 0, 0, 9}, {50, 90, 112, 65}, 0, 0},
     {"ORGAN", {1, 0, 0, 60, 1, 0, 12, 0}, {2, 60, 127, 30}, 0, 0},
     {"SOFT PAD", {2, 12, 0, 30, 0, 0, 0, 10}, {92, 100, 120, 105}, 0, 0},
     {"PHASE PAD", {0, 0, 0, 60, 0, 0, 0, 7}, {88, 100, 118, 102}, 0, 0},
-    {"SLOW ARP", {3, 18, 0, 60, 2, 0, 12, 0}, {15, 92, 40, 85}, 0, 0},
     {"SOFT BELLS", {3, 10, 0, 60, 2, 0, 19, -14}, {0, 108, 0, 104}, 0, 0},
     {"DRONE", {0, 0, 0, 15, 0, 0, -12, 5}, {100, 100, 127, 108}, 0, 0},
     {"WARM LEAD", {2, 22, 0, 60, 2, 0, 12, 0}, {30, 64, 120, 70}, 0, 1},
@@ -347,7 +345,6 @@ static const preset_t GOLANA_PRESETS[] = {
     {"OLD STRINGS", {0, 0, 0, 60, 0, 0, 12, 4}, {86, 100, 120, 100}, 0, 0},
     {"WORN TAPE", {2, 18, 0, 60, 0, 0, 12, 0}, {4, 104, 70, 92}, 0, 0},
     {"DRIFT LEAD", {0, 0, 0, 60, 1, 0, 7, 0}, {6, 64, 122, 60}, 0, 1},
-    {"SUB ARP", {1, 40, 0, 60, 0, 0, 0, 0}, {0, 76, 0, 58}, 0, 0},
     {"AGED PAD", {0, 0, 0, 60, 0, 0, 0, 6}, {98, 100, 122, 108}, 0, 0},
     {"SUPERSAW", {0, 0, 0, 60, 0, 0, 0, 11}, {4, 64, 124, 72}, 0, 0},
 };
@@ -364,12 +361,10 @@ static const gol_x_t GOL_X[NELEM(GOLANA_PRESETS)] = {
     {127, 70, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {P_GLIDE + 1, 55}},   /* GLIDE LEAD */
     {127, 80, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {P_VOICE + 1, 3, P_DETUNE + 1, 70, P_GLIDE + 1, 10}},   /* UNISON SAW */
     {30, 127, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* SYNC PAD */
-    {127, 45, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* BRIGHT ARP */
     {127, 110, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* 80S BRASS */
     {127, 90, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* ORGAN */
     {127, 60, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* SOFT PAD */
     {127, 100, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* PHASE PAD */
-    {127, 50, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* SLOW ARP */
     {127, 0, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* SOFT BELLS */
     {127, 110, 40, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {0}},   /* DRONE */
     {127, 35, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, {P_GLIDE + 1, 40}},   /* WARM LEAD */
@@ -381,7 +376,6 @@ static const gol_x_t GOL_X[NELEM(GOLANA_PRESETS)] = {
     {127, 80, 0, 0, 0, 0, 70, {0, 0, 0, 0}, 0, {0}},   /* OLD STRINGS */
     {127, 22, 0, 0, 2, 45, 110, {0, 0, 0, 0}, 0, {P_LRATE + 1, 51, P_LWAVE + 1, 4, P_LD_PIT + 1, 1}},   /* WORN TAPE */
     {127, 55, 0, 0, 0, 0, 55, {0, 0, 0, 0}, 0, {P_GLIDE + 1, 45}},   /* DRIFT LEAD */
-    {127, 0, 0, 0, 0, 85, 18, {0, 0, 0, 0}, 0, {0}},   /* SUB ARP */
     {127, 100, 18, 0, 3, 40, 127, {0, 0, 0, 0}, 0, {0}},   /* AGED PAD */
     {127, 120, 0, 0, 4, 35, 20, {0, 0, 0, 0}, 0, {P_VOICE + 1, 3, P_DETUNE + 1, 88, P_GLIDE + 1, 18}},   /* SUPERSAW */
 };
