@@ -2,8 +2,7 @@ name: Nightly builds
 
 on:
   push:
-    branches: [nightly]
-    tags: ['build-*']          # a tag builds and publishes that commit (a test build of a branch)
+    branches: [nightly, feat/golana-env2-lane-ms]   # (the second: a test build of this branch; remove when it merges)
   workflow_dispatch:
   workflow_call:
 
@@ -25,13 +24,8 @@ jobs:
       PARALLEL: '2'
     steps:
       - uses: actions/checkout@v4
-        if: ${{ !startsWith(github.ref, 'refs/tags/build-') }}
         with:
-          ref: nightly
-      - uses: actions/checkout@v4
-        if: ${{ startsWith(github.ref, 'refs/tags/build-') }}
-        with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.event_name == 'push' && github.ref_name || 'nightly' }}   # (push: the pushed branch; else nightly)
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

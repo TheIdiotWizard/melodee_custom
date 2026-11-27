@@ -68,10 +68,10 @@ class NightlySite(unittest.TestCase):
 
     def test_nightly_workflow_is_runnable_and_reusable(self):
         workflow = (ROOT / '.github/workflows/nightly.yml').read_text()
-        self.assertIn('    branches: [nightly]', workflow)
+        self.assertRegex(workflow, r'    branches: \[nightly[,\]]')
         self.assertIn('  workflow_call:', workflow)
         self.assertIn('    runs-on: ubuntu-22.04', workflow)
-        self.assertIn('          ref: nightly', workflow)
+        self.assertIn("|| 'nightly' }}", workflow)   # (scheduled, manual and called runs build nightly)
         self.assertIn('          tests/run_tests.sh', workflow)
         self.assertNotIn('uses: keremimo/melodee/.github/workflows/nightly.yml@nightly', workflow)
 
