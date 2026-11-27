@@ -200,6 +200,7 @@ def main():
                 for key, value in cost(fns[kernel]).items(): res[parent][key] += value
     retired = {"trio_render", "trio_pass", "wheel_render", "wheel_block", "phys_render",
                "phase_render", "formant_render", "noise_render",
+               "m2k_pul", "dual_render", "a4_render",                    # MONO2K's PULS, Mini-Tone's DUALVCO, ANALOG4: dropped
                "fm6_render",                                              # MONO2K's six (default): FM6 retired
                "sid_render", "cz_native_render", "cz_native_wave",      # MELODEE_FELUCCA_ENGINES (default): no SID, CZ-1
                "fph_render_f", "fph_xfade", "lofi_render",               # MELODEE_FELUCCA_ENGINES=0: no Felucca PHASE, LOFI
