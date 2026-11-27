@@ -1,13 +1,13 @@
 {
-  "version": "next-a1eaa30",
+  "version": "next-45ccb3a",
   "product": "FM-1_900",
   "branch": "nightly",
-  "commit": "a1eaa30f607767ea6969bc59ee367f2dc615b9f0",
-  "builtAt": "2026-11-27T16:39:09Z",
+  "commit": "45ccb3a927746c7792d9156c22d8cd39bd52c8e8",
+  "builtAt": "2026-11-27T18:53:36Z",
   "pkg": {
     "dual": "../../firmware/melodee-nightly.fwsc"
   },
   "sha256": {
-    "dual": "9195f8cb8ba58cc0752ea4a717eb7e05f628a9fb786e295ec52832ba75ecc0f4"
+    "dual": "d29c21526a1c7856fdb3bd7406901ccf4dc68788afc2b8b96bfc7d5b93231db3"
   }
 }
