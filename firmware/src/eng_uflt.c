@@ -2,8 +2,8 @@
  * Copyright (C) 2026 Kerem Kilic (Ellic Studio)
  * Portions Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* The FILTER page (EDIT > FILTER, P_FMODE P_FCUT P_FRES and ENV's P_ED_FLT): TRIO's filter (eng_trio.c's tsvf and mix,
- * Felucca's) as one filter for the engines that have the page: MONO2K's SAW ENS WAV NOIS (eng_m2k.c, 1.2.4) and
- * Mini-Tone's FMTONE DUALVCO ANALOG4 (eng_mt.c, 1.2.6), after the engine's oscillators and before the voice's amp.
+ * Felucca's) as one filter for the engines that have the page: MONO2K's ENS WAV (eng_m2k.c, 1.2.4),
+ * Mini-Tone's FMTONE (eng_mt.c, 1.2.6) and GOLANA (eng_golana.c), after the engine's oscillators and before the voice's amp.
  * MODE OFF LP BP HP NOT, CUT (plus what moves it: the track's LFO / ENV -> FLT, an engine's own filter envelope), RES
  * (damping 2 .. 0.25: no self-oscillation); the cutoff wanders a little, block by block; the input saturates above
  * 16000, the output is linear to half scale, as TRIO's. MODE OFF: nothing (the engine as it was).
@@ -31,8 +31,7 @@ enum { UF_OFF, UF_LP, UF_BP, UF_HP, UF_NOT, UF_M2K };
 /* the engines with the FILTER page (ui.c page_visible, midi_control.c's CC 74 / 71) */
 static int uflt_engine(uint32_t e)
 {
-    return e == ENGI_SAW || e == ENGI_SAW + 1u || e == ENGI_PULS || e == ENGI_WAV ||   /* (NOISE has its own filter; NOIS retired, 1.2.8) */
-           (e >= ENGI_FMTONE && e <= ENGI_ANA4);
+    return e == ENGI_SAW + 1u || e == ENGI_WAV || e == ENGI_FMTONE || (MELODEE_GOLANA && e == ENGI_GOLANA);   /* ENS WAV FMTONE GOLANA */
 }
 
 /* this block's coefficients: mode 1..4 (LP BP HP NOT), cut8 the cutoff in steps << 8 (CUT << 8 and what moves it),
@@ -167,27 +166,17 @@ static inline int32_t uflt_run(const uflt_t *f, int32_t *st, int32_t x)
 static void uflt_preset_loaded(track_t *t, uint32_t pi)
 {
     static const struct { uint8_t eng, preset, mode, cut, res; int8_t dist; uint8_t glide; } F[] = {
-        {ENGI_SAW, 0, UF_M2K, 24, 48, 20, 0},     /* MONO2K's SAW and PULS sounds (1.3.6): their chains, DIST less 64 */
-        {ENGI_SAW, 1, UF_M2K, 27, 24, 0, 0},
-        {ENGI_SAW, 2, UF_M2K, 28, 24, 26, 0},
-        {ENGI_SAW, 3, UF_M2K, 33, 16, 0, 0},
-        {ENGI_SAW, 4, UF_M2K, 8, 20, 20, 0},
-        {ENGI_SAW, 5, UF_M2K, 44, 10, 0, 0},
-        {ENGI_SAW, 6, UF_M2K, 32, 20, 0, 0},
-        {ENGI_PULS, 0, UF_M2K, 24, 20, 0, 0},
-        {ENGI_PULS, 1, UF_M2K, 33, 20, 0, 30},  /* SQUARE: gliding */
-        {ENGI_PULS, 2, UF_M2K, 44, 16, 0, 0},
-        {ENGI_PULS, 3, UF_M2K, 45, 12, 0, 0},
         {ENGI_FMTONE, 2, UF_M2K, 52, 82, 0, 0},  /* DXBASS (bank sound): M2K chain */
         {ENGI_FMTONE, 6, 1, 60, 90, 0, 0},      /* RESO PLUCK: a plucked lead through a resonant low-pass the envelope opens */
         {ENGI_FMTONE, 7, 2, 76, 110, 0, 0},     /* FIFTH RING (bank sound): a band-pass ringing */
         {ENGI_FMTONE, 8, UF_M2K, 42, 43, 14, 0}, /* GROWL (bank sound): M2K chain, envelope opens */
         {ENGI_FMTONE, 10, 1, 43, 5, 0, 0},      /* FMPAD (MONO2K's): the same, darker */
-        {ENGI_DUAL, 5, 1, 60, 90, 0, 0},       /* RESO LEAD */
-        {ENGI_ANA4, 0, 1, 100, 30, 0, 0},      /* SAW BASS (filter 1 as Mini-Tone's, on this filter) */
-        {ENGI_ANA4, 1, 1, 110, 20, 0, 0},      /* PWM LEAD */
-        {ENGI_ANA4, 2, 1, 100, 25, 0, 0},      /* SYNC LEAD */
-        {ENGI_ANA4, 3, 1, 85, 20, 0, 0},       /* WARM PAD */
+        {ENGI_GOLANA, 0, UF_LP, 100, 20, 0, 0},   /* INIT */
+        {ENGI_GOLANA, 1, UF_LP, 42, 30, 0, 15},   /* FAT BASS: a round low-pass the ENV 2 opens */
+        {ENGI_GOLANA, 2, UF_LP, 30, 108, 0, 25},  /* ACID LINE: squelchy, resonant, gliding */
+        {ENGI_GOLANA, 3, UF_LP, 82, 30, 0, 55},   /* PWM LEAD */
+        {ENGI_GOLANA, 4, UF_LP, 100, 15, 0, 0},   /* SYNC PAD */
+        {ENGI_GOLANA, 5, UF_LP, 50, 10, 0, 0},    /* SUB BASS */
     };
     for (uint32_t k = 0; k < NELEM(F); k++)
         if (F[k].eng == t->eng_req && F[k].preset == pi) {

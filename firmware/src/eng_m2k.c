@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Kerem Kilic (Ellic Studio)
  * Portions Copyright (C) 2026 Sequencist (InigoHernandez), MONO2K: https://github.com/InigoHernandez/mono2k */
-/* SAW, PULS, ENS and WAV: MONO2K's SWAV-SAW, SWAV-PUL, SWAV-ENS and DIGI-WAV machines
- * (MONO2K firmware/src/m2k_dsp.c mach_block, GPL-3.0-only), each voice of a part running its own copy. The machines'
+/* ENS and WAV: MONO2K's SWAV-ENS and DIGI-WAV machines
+ * (MONO2K firmware/src/m2k_dsp.c mach_block, GPL-3.0-only), each voice of a part running its own copy. (SWAV-SAW and
+ * SWAV-PUL, engines 22 and 24, were removed from Melodee Custom; their stored sounds play silent.) The machines'
  * sample loops, laws and tables are MONO2K's (m2k_tables.h, extracted unchanged); what changed for Melodee:
  *  - a machine is a voice: Melodee's ADSR, velocity, glide, unison and LFO play it (MONO2K's own track chain, its
  *    filters and amp, is not part of it); its pitch is the voice's (tuning, bend, fine detune), TUNE and the
@@ -13,11 +14,7 @@
  *    sync master a free phase per voice;
  *  - ENS's intervals are a list (an index each: the names MONO2K shows);
  *  - MONO2K's chain filter is not ported: the FILTER page (TRIO's filter, eng_uflt.c) takes its place, OFF by default;
- *  - FLT (Melodee's LFO / ENV to the filter) and SHP move one control each, named in the table below;
- *  - FM+STAT, FM+PAR and FM+DYN (engines 24..26) were retired in 1.2.6 for Mini-Tone's FMTONE (eng_mt.c), GND-NOIS
- *    (NOIS, 28) in 1.2.8 for NOISE (eng_noise.c); PULS (SWAV-PUL, 1.3.6) took STAT's number, 24 (a STAT sound of
- *    1.2.0..1.2.5 plays as PULS);
- *  - PULS's PWRS OFF: each voice's sweep runs on over its notes (MONO2K's track: one sweep).
+ *  - FLT (Melodee's LFO / ENV 2 to the filter) and SHP move one control each, named in the table below.
  * The 32 x 32 -> 64 multiplies sit in out-of-line helpers on the device (M2K_MUL_OUT, as MONO2K's FM-1 build). */
 #include "m2k_tables.h"
 static uint8_t spread_on;             /* (voice.c: SPREAD's part, its left side) */
@@ -121,94 +118,6 @@ static void m2k_params(const track_t *t, const vmod_t *m, int32_t *q, int flt, i
 #define Q7(k) (q[k] >> 8)
 #define QB(k) (q[k] - 64 * 256)
 
-/* SWAV-SAW: UNIL UNIW UNIX DRFT SUBX SUB1 SUB2 TUNE (MONO2K's note: its saw against GND-SIN's sine at 0.158) */
-static void m2k_saw(m2k_voice_t *s, const int32_t *q, uint32_t base, int32_t note, int16_t *o, uint32_t seed)
-{
-    int32_t unil = q[0], uniw = q[1], drift = q[3];
-    int32_t off = QB(7) >> 7;
-    if (drift) {
-        if (!s->drng) s->drng = 0x6C8E9CF5u ^ (seed + 1u) * 0x9E3779B9u;
-        s->ms[4] += (((int32_t)(m2k_noise(&s->drng) >> 20) - 2048) * drift) >> 17;
-        s->ms[4] = M2K_CLAMP(s->ms[4], -(drift >> 5), drift >> 5);
-        off += s->ms[4] >> 6;
-    }
-    uint32_t inc[5], inv[5];
-    inc[0] = m2k_inc(base, off);
-    inc[1] = m2k_mulu_hi(inc[0], m2k_tq32(T_SW1LO, uniw), 24);
-    inc[2] = m2k_mulu_hi(inc[0], m2k_tq32(T_SW1HI, uniw), 24);
-    inc[3] = m2k_mulu_hi(inc[0], m2k_tq32(T_SW2LO, uniw), 24);
-    inc[4] = m2k_mulu_hi(inc[0], m2k_tq32(T_SW2HI, uniw), 24);
-    int nv = unil ? 5 : 1;
-    for (int k = 0; k < nv; k++) inv[k] = 0xFFFFFFFFu / (inc[k] | 1);
-    int32_t g1 = 5166 * unil / (127 * 256), g2 = (g1 * q[2]) / (127 * 256);
-    int32_t gx = (3369 * m2k_tq16(T_SWSUBX, q[4])) >> 15;
-    int32_t gs1 = 7097 * q[5] / (127 * 256), gs2 = 2701 * q[6] / (127 * 256);
-    uint32_t ih = inc[0] >> 1, invh = 0xFFFFFFFFu / (ih | 1);
-    int32_t a = T_SWHP[M2K_CLAMP(note + (off >> 6), 0, 127)];
-    for (uint32_t i = 0; i < M2K_SUB; i++) {
-        int32_t x = m2k_blep_saw(s->ph[0], inc[0], inv[0]) * 5166;
-        if (unil) {
-            x += (m2k_blep_saw(s->ph[1], inc[1], inv[1]) + m2k_blep_saw(s->ph[2], inc[2], inv[2])) * g1;
-            if (g2) x += (m2k_blep_saw(s->ph[3], inc[3], inv[3]) + m2k_blep_saw(s->ph[4], inc[4], inv[4])) * g2;
-        }
-        x >>= 15;
-        if (gx) x += ((m2k_blep_saw(s->ph[5], ih, invh) - m2k_blep_saw(s->ph[5] + 0x80000000u, ih, invh)) * gx) >> 15;
-        for (int k = 0; k < nv; k++) s->ph[k] += inc[k];
-        s->ms[0] = (int32_t)m2k_mul_sh(a, s->ms[0] + x - s->ms[1], 15);
-        s->ms[1] = x;
-        int32_t y = s->ms[0];
-        if (gs1) y += (m2k_sinp(s->ph[5]) * gs1) >> 15;
-        if (gs2) y += (m2k_sinp(s->ph[6]) * gs2) >> 15;
-        s->ph[5] += ih;
-        s->ph[6] += inc[0] >> 2;
-        o[i] = (int16_t)m2k_sat16(y);
-    }
-}
-
-/* SWAV-PUL: UNIL UNIW SUB1 SUB2 PW PWAD PWRS TUNE (MONO2K's: a pulse, its voices started together, its duty PW / 128,
- * a square at 64, silent at 0 and 127, against GND-SIN's sine at 0.105; PWAD sweeps PW on, 5.38 steps a second a step,
- * back and forth between 4 % and 96 %; a unison pair -+0.211 c a step of UNIW off, each as loud as UNIL says; sines an
- * octave and two down) */
-#ifndef PULS_GAIN
-#define PULS_GAIN 5800         /* (Q12: its presets near SAW's and ENS's) */
-#endif
-#define M2K_PUL_A 3430
-#define M2K_PUL_S1 32767
-#define M2K_PUL_S2 31500
-static __attribute__((noinline)) void m2k_pul(m2k_voice_t *s, const int32_t *q, uint32_t base, int16_t *o)
-{
-    int32_t unil = q[0], uniw = q[1];
-    uint32_t inc[3], inv[3];
-    inc[0] = m2k_inc(base, QB(7) >> 7);
-    inc[1] = m2k_mulu_hi(inc[0], m2k_tq32(T_SW2LO, uniw), 24);     /* SWAV-SAW's extended pair's spread */
-    inc[2] = m2k_mulu_hi(inc[0], m2k_tq32(T_SW2HI, uniw), 24);
-    int nv = unil ? 3 : 1;
-    for (int k = 0; k < nv; k++) inv[k] = 0xFFFFFFFFu / (inc[k] | 1);
-    s->ms[4] = (int32_t)(((uint32_t)s->ms[4] + (uint32_t)((q[5] * 128) >> 8)) & 0x7FFFFFu);   /* the sweep, Q16 */
-    uint32_t duty = (uint32_t)(((q[4] << 8) + s->ms[4]) & 0x7FFFFF) << 9;
-    if (q[5] >> 8) {                 /* swept: back and forth between 4 % and 96 % (no dropout where it wraps) */
-        uint32_t x = (uint32_t)(((q[4] << 8) + s->ms[4]) & 0x7FFFFF);
-        uint32_t tri = x < 0x400000u ? x << 1 : (0x800000u - x) << 1;
-        duty = 0x0A3D70A4u + m2k_mulu_hi(tri, 0xEB851EB8u, 23);
-    }
-    int32_t g1 = M2K_PUL_A * unil / (127 * 256);
-    int32_t gs1 = M2K_PUL_S1 * q[2] / (127 * 256), gs2 = M2K_PUL_S2 * q[3] / (127 * 256);
-    int32_t dc = 32768 - (int32_t)(duty >> 16);
-    for (uint32_t i = 0; i < M2K_SUB; i++) {
-        int32_t x = (m2k_blep_saw(s->ph[0], inc[0], inv[0]) - m2k_blep_saw(s->ph[0] - duty, inc[0], inv[0]) + dc) * M2K_PUL_A;
-        if (unil)
-            for (int k = 1; k < 3; k++)
-                x += (m2k_blep_saw(s->ph[k], inc[k], inv[k]) - m2k_blep_saw(s->ph[k] - duty, inc[k], inv[k]) + dc) * g1;
-        x >>= 15;
-        for (int k = 0; k < nv; k++) s->ph[k] += inc[k];
-        if (gs1) x += (m2k_sinp(s->ph[5]) * gs1) >> 15;
-        if (gs2) x += (m2k_sinp(s->ph[6]) * gs2) >> 15;
-        s->ph[5] += inc[0] >> 1;
-        s->ph[6] += inc[0] >> 2;
-        o[i] = (int16_t)m2k_sat16(x);
-    }
-}
-
 /* SWAV-ENS's voices: PCH2 PCH3 PCH4 WAVE PW CHRL CHRW TUNE (the chorus: m2k_post). The root and up to three voices
  * off its intervals, each two saws an octave under its note, the second PW / 128 of a period on */
 static void m2k_ens(m2k_voice_t *s, const int32_t *q, const int16_t *p, uint32_t base, int16_t *o)
@@ -289,14 +198,12 @@ static void m2k_wav(m2k_voice_t *s, const int32_t *q, uint32_t base, int16_t *o)
 /* each machine's level into the voice (Q12: a voice's peak about 0.9 of full scale, no clip) and the
  * controls FLT and SHP move */
 static const struct { int16_t gain; int8_t flt, shp; } M2K_ROLE[M2K_KINDS] = {
-    [M2K_SAW] = {10240, 0, 1},       /* FLT UNIL, SHP UNIW */
     [M2K_ENS] = {6144, 3, 4},        /* FLT WAVE, SHP PW */
-    [M2K_PUL] = {PULS_GAIN, 0, 4},   /* FLT UNIL, SHP PW */
     [M2K_WAV] = {4500, 1, 0},        /* FLT SCAN, SHP WAVE */
 };
 
 /* MONO2K's machine each is (its DIST ceiling, FILTER's M2K) */
-static const uint8_t M2K_MACH[M2K_KINDS] = {[M2K_SAW] = 5, [M2K_ENS] = 6, [M2K_PUL] = 10, [M2K_WAV] = 7};
+static const uint8_t M2K_MACH[M2K_KINDS] = {[M2K_ENS] = 6, [M2K_WAV] = 7};
 
 static m2k_voice_t *m2k_voice_of(track_t *t, voice_t *v)
 {
@@ -312,14 +219,13 @@ static void m2k_note_on(track_t *t, voice_t *v)
     if (!s) return;
     uint32_t keep = s->ph[2], drng = s->drng;
     int32_t fst[1][UFLT_ST], fdrift = s->fdrift;   /* (the filter runs on, as TRIO's: a retrigger does not click) */
-    int32_t fnoise = s->fnoise, sweep = s->ms[4];
+    int32_t fnoise = s->fnoise;
     memcpy(fst, s->f, sizeof fst);
     memset(s, 0, sizeof *s);
     memcpy(s->f, fst, sizeof fst); s->fdrift = fdrift; s->fnoise = fnoise;
     s->menv[0] = 1u << 30;
     if (kind == M2K_WAV && voice_was == 2u) s->ph[2] = keep;        /* a steal: the sync's master runs on */
     s->drng = drng;
-    if (kind == M2K_PUL && !t->p[P_E6]) s->ms[4] = sweep;     /* PWRS OFF: the sweep runs on */
     if (kind == M2K_ENS) {                       /* the first note after silence: the chorus starts empty */
         for (uint32_t k = 0; k < NVOICE; k++) if (&t->v[k] != v && t->v[k].active) return;
         memset(&m2k_part_of(t)->ch, 0, sizeof(m2k_chorus_t));
@@ -334,19 +240,15 @@ static void m2k_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     int16_t o[M2K_SUB];
     if (!s) return;
     m2k_params(t, m, q, M2K_ROLE[kind].flt, M2K_ROLE[kind].shp);
-    int32_t gain = M2K_ROLE[kind].gain, note = m->pitch16 >> 4;
+    int32_t gain = M2K_ROLE[kind].gain;
     uflt_t flt;                      /* the FILTER page (eng_uflt.c) */
     int fon = t->p[P_FMODE] != 0;
     if (fon)
         uflt_set(&flt, t->p, (t->p[P_FCUT] << 8) + m->cutoff, m->pitch16, M2K_MACH[kind], 4096, gain, &s->fdrift, &s->fnoise,
                   0x2545F491u ^ (uint32_t)(t - trk) * 7919u ^ (uint32_t)(s - m2k_part_of(t)->v) * 104729u);
     for (uint32_t b = 0; b < n; b += M2K_SUB) {
-        switch (kind) {
-        case M2K_SAW: m2k_saw(s, q, m->inc, note, o, (uint32_t)(v - t->v) + (uint32_t)(t - trk) * 16u); break;
-        case M2K_ENS: m2k_ens(s, q, t->p, m->inc, o); break;
-        case M2K_PUL: m2k_pul(s, q, m->inc, o); break;
-        default: m2k_wav(s, q, m->inc, o); break;
-        }
+        if (kind == M2K_ENS) m2k_ens(s, q, t->p, m->inc, o);
+        else m2k_wav(s, q, m->inc, o);
         for (uint32_t i = 0; i < M2K_SUB && b + i < n; i++) {
             int32_t x = fon && flt.m2k ? o[i] : m2k_sat16(((int32_t)o[i] * gain) >> 12);   /* (M2K: the machine's own) */
             out[b + i] += voice_amp(fon ? uflt_run(&flt, s->f[0], x) : x, m, b + i);
@@ -418,21 +320,6 @@ static const char *const N_M2K_ONOFF[3] = {"OFF", "ON", 0};
 #define M2K_PCH(l) {l, F_ENUM, 0, 32, 16, N_M2K_PCH, 0}
 
 /* presets: MONO2K's controls at their values (a ratio its step of 24, an interval its place of 33), the ADSR Melodee's */
-static const preset_t M2K_SAW_PRESETS[] = {
-    {"ACID", {0, 0, 0, 0, 0, 0, 0, 63}, {8, 127, 56, 51}, 29, 1},          /* MONO2K's library's SAW sounds (1.3.6): */
-    {"REESE", {127, 46, 0, 20, 0, 40, 0, 64}, {17, 65, 119, 64}, -11, 1},  /* their pages and chains (FILTER M2K, */
-    {"MOOG", {0, 0, 0, 0, 70, 90, 0, 64}, {0, 127, 127, 92}, 19, 1},       /* eng_uflt.c), the envelopes fitted to */
-    {"SUPERLD", {90, 40, 40, 10, 0, 0, 0, 64}, {16, 127, 108, 105}, 12, 1}, /* MONO2K's renders; SUPERSAW its SAW INIT */
-    {"BRASS", {70, 20, 0, 0, 0, 0, 0, 64}, {63, 126, 127, 51}, 28, 1},
-    {"STRINGS", {100, 50, 70, 20, 0, 0, 0, 64}, {95, 0, 127, 108}, 1, 0},
-    {"SUPERSAW", {100, 60, 80, 10, 0, 0, 0, 64}, {38, 127, 127, 104}, 16, 0},
-};
-static const preset_t M2K_PUL_PRESETS[] = {
-    {"PWMBASS", {70, 40, 60, 0, 64, 40, 0, 64}, {26, 127, 126, 62}, 14, 1},   /* MONO2K's library's PULS sounds (as SAW's); */
-    {"SQUARE", {0, 0, 30, 0, 64, 0, 0, 64}, {5, 127, 77, 59}, -1, 1},          /* REED its PULS INIT */
-    {"PWMPAD", {80, 50, 20, 0, 64, 12, 0, 64}, {93, 101, 5, 99}, -2, 0},
-    {"REED", {0, 0, 0, 0, 64, 0, 0, 64}, {28, 127, 127, 82}, 0, 1},
-};
 static const preset_t M2K_ENS_PRESETS[] = {
     {"MAJOR", {22, 26, 32, 0, 64, 80, 64, 64}, {10, 70, 110, 60}, 0, 0},
     {"MINOR", {19, 26, 32, 0, 64, 80, 64, 64}, {10, 70, 110, 60}, 0, 0},
@@ -448,26 +335,6 @@ static const preset_t M2K_WAV_PRESETS[] = {
     {"DIGI BASS", {120, 40, 50, 20, 0, 64, 60, 0}, {0, 50, 70, 20}, 0, 1},
 };
 
-static const engine_t ENG_M2K_SAW = {
-    .name = "SAW",
-    .page_title = {"UNISON", "SUBS"},
-    .edit = {M2K_PD("UNIL", 100), M2K_PD("UNIW", 40), M2K_PD("UNIX", 64), M2K_P("DRFT"), M2K_P("SUBX"), M2K_P("SUB1"),
-             M2K_P("SUB2"), M2K_BI("TUNE")},
-    .presets = M2K_SAW_PRESETS, .npresets = NELEM(M2K_SAW_PRESETS),
-    .knob = {P_E0, P_E1, P_E5, P_REL},
-    .poly = M2K_POLY,
-    .note_on = m2k_note_on, .render = m2k_render,
-};
-static const engine_t ENG_M2K_PULS = {
-    .name = "PULS",
-    .page_title = {"UNISON", "PULSE"},
-    .edit = {M2K_P("UNIL"), M2K_PD("UNIW", 40), M2K_P("SUB1"), M2K_P("SUB2"), M2K_PD("PW", 64), M2K_P("PWAD"),
-             {"PWRS", F_ENUM, 0, 1, 0, N_M2K_ONOFF, 0}, M2K_BI("TUNE")},
-    .presets = M2K_PUL_PRESETS, .npresets = NELEM(M2K_PUL_PRESETS),
-    .knob = {P_E4, P_E5, P_E0, P_REL},
-    .poly = M2K_POLY,
-    .note_on = m2k_note_on, .render = m2k_render,
-};
 /* ENS's voice is up to four saw pairs (host: about 1.2 x SAW's five saws): three budget points, the rest two */
 static uint32_t m2k_ens_units(const track_t *t) { (void)t; return 3u; }
 static const engine_t ENG_M2K_ENS = {

@@ -162,6 +162,9 @@ static void host_preset_values(track_t *t, uint32_t e, uint32_t pi, const preset
     t->p[P_FMODE] = TP[P_FMODE].def; t->p[P_FCUT] = TP[P_FCUT].def; t->p[P_FRES] = TP[P_FRES].def;
     uflt_preset_loaded(t, pi);                    /* (its FILTER, as ui.c apply_preset_to) */
     mt_track_loaded(t);
+#if MELODEE_GOLANA
+    gol_track_loaded(t);
+#endif
 #endif
 }
 static void host_preset_req(track_t *t, uint32_t e, uint32_t pi)

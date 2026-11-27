@@ -311,7 +311,7 @@ static int page_visible(uint32_t i)
         return motion_has_lanes(TSEL) || (!ui.home && ui.page == i);
     if (PAGES[i].fam == FAM_ENV && native_titles(FAM_ENV))   /* (the track's ADSR, ENV DEST: nothing there) */
         return 0;
-    if(PAGES[i].scope==SC_DRUM || PAGES[i].scope==SC_DRUMHIT)return drum_track(TSEL);
+    if(PAGES[i].scope==SC_DRUM || PAGES[i].scope==SC_DRUMHIT || PAGES[i].scope==SC_LANEMS)return drum_track(TSEL);
 #if MELODEE_M2K_ENGINES
     if (PAGES[i].own)                                  /* an engine's own page (FMTONE's, ANALOG4's) */
         return TSEL->eng_req == PAGES[i].own;
@@ -1069,6 +1069,9 @@ static void apply_preset_to(track_t *t, uint32_t pi)
 #if MELODEE_M2K_ENGINES
     uflt_preset_loaded(t, pi);                        /* (its FILTER) */
     mt_track_loaded(t);                               /* (Mini-Tone's: their extra controls) */
+#if MELODEE_GOLANA
+    gol_track_loaded(t);                              /* (GOLANA's: its mixer, sub and ENV 2) */
+#endif
 #endif
     cz_factory_loaded(t);
     cz_track_accept(t);

@@ -58,7 +58,7 @@ int main(void)
 {
     enum { N = 24576 };
     static int32_t a[N], b[N], c[N], d[N];
-    uint32_t e = ENGI_ANA4, k;
+    uint32_t e = ENGI_GOLANA, k;
     /* DRIVE 0: the voice as it was */
     render(e, 0, DS_SOFT, 0, 100, a, N);
     render(e, 0, DS_FUZZ, 127, 100, b, N);

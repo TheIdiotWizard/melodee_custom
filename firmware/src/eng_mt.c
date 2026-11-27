@@ -2,24 +2,22 @@
  * Copyright (C) 2026 Kerem Kilic (Ellic Studio)
  * Portions Copyright (C) 2026 Stephane Schmitz (Mini-Tone: https://github.com/eldontyrellcorp/Mini-Tone)
  * Portions Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* FMTONE, DUALVCO and ANALOG4: Mini-Tone's engines (eng_fmtone.c, eng_dual.c, eng_ana4.c at 6803c6c), Melodee Custom's
- * since 1.2.6, engines 29..31. Their sound is Mini-Tone's, with these changes:
- *  - their filters are the FILTER page (eng_uflt.c, TRIO's filter, MODE OFF by default) instead of Mini-Tone's resonant
- *    filter (dsp.c rsvf): FMTONE's and DUALVCO's voice filter and ANALOG4's filter 1 (its CUT1 RES1 TYPE gone; its
- *    filter envelope F1 ENV and KEY move the page's cutoff). ANALOG4's filter 2 runs on the same filter (F2MD CUT2 RES2);
- *  - the track's ENV / LFO -> FLT move the FILTER's cutoff when it is on; with it OFF they move what they moved in
- *    Mini-Tone without a filter (FMTONE: its modulation levels);
+/* FMTONE: Mini-Tone's engine (eng_fmtone.c at 6803c6c), Melodee Custom's since 1.2.6, engine 29 (DUALVCO and ANALOG4,
+ * 30 and 31, are gone: their stored sounds play silent). Its sound is Mini-Tone's, with these changes:
+ *  - its filter is the FILTER page (eng_uflt.c, TRIO's filter, MODE OFF by default) instead of Mini-Tone's resonant
+ *    filter (dsp.c rsvf);
+ *  - the track's ENV 2 / LFO -> FLT move the FILTER's cutoff when it is on; with it OFF they move what they moved in
+ *    Mini-Tone without a filter (its modulation levels);
  *  - each part's state is in its engine memory (resources.c resource_get), as MONO2K's; pitch through tuned_pitch_inc
  *    (the A4 tuning);
  *  - the presets keep Mini-Tone's sounds (their FX sends and pattern hints, which Melodee has not, go).
- * FMTONE and ANALOG4 keep their controls past EDIT 2 in the operator slots P_FM1_ATK .. P_FM4_LEVEL (PHASE's, retired):
- * engine_t has no tdesc here, so mt_tdesc names them (params.c track_desc, param_desc_of) and their pages show for their
- * engine only (params.c PAGES' own). */
+ * FMTONE keeps its controls past EDIT 2 in the operator slots P_FM1_ATK .. P_FM4_DEC (PHASE's, retired; the four
+ * P_FM3_SUS, P_FM3_LEVEL, P_FM4_SUS, P_FM4_REL are ENV 2's, core.h): engine_t has no tdesc here, so mt_tdesc names them
+ * (params.c track_desc, param_desc_of) and their pages show for their engine only (params.c PAGES' own). */
 
 /* ------------------------------------------------------------------------------------------------ part memory --- */
 typedef struct { int32_t f[1][UFLT_ST], drift, nst; } mt_vflt_t;   /* a voice's FILTER: its states (M2K: all), the wander */
-#define MT_M2K_FM 3u                  /* FILTER's M2K: FMTONE as MONO2K's FM+STAT, DUALVCO and ANALOG4 as SWAV-SAW (their DIST */
-#define MT_M2K_VCO 5u                 /* ceilings) */
+#define MT_M2K_FM 3u                  /* FILTER's M2K: FMTONE as MONO2K's FM+STAT (its DIST ceiling) */
 #ifndef MT_M2K_GAIN
 #define MT_M2K_GAIN 5900              /* a voice's level a machine sample (Q12: FMTONE's carrier against FM+'s, half scale) */
 #endif
@@ -388,444 +386,6 @@ static const engine_t ENG_FMTONE = {
     .poly = FMT_POLY,
 };
 
-/* =================================================================================================== DUALVCO === */
-/* After the SY DUAL VCO machine of Elektron's Syntakt (Mini-Tone's own implementation, no Elektron code or data): two
- * oscillators, each with its own decay, mixed, ring modulated or frequency modulated, with a fixed-time pitch envelope
- * and an overdrive. EDIT 1 (OSC): TUNE (osc 1, -24..+24), DET (osc 2 against osc 1, -48..+48), DEC1, DEC2 (each
- * oscillator's decay; the track's ADSR gates and releases the voice). EDIT 2 (MIX): CNFG (80 values: [*] osc 1, mode,
- * osc 2: osc 1 S sine, Z sinesaw; osc 2 S sine, K skewed sine, T triangle, Z sinesaw, A saw; mode + mix, R ring, FM,
- * F+R; a * first: the phases restart at each note), BEND (a fixed-time pitch envelope up to +24 semitones, and a short
- * transient with it), BAL (the oscillators' balance), OVER (the overdrive). Voice: ph[0] osc 1, ph[1] osc 2, s[0] s[1]
- * the oscillators' decays, s[2] the pitch envelope (Q24). */
-#define DUAL_POLY 4
-static const char *const N_DUAL_CNFG[] = {
-    "S+S", "S+K", "S+T", "S+Z", "S+A", "Z+S", "Z+K", "Z+T", "Z+Z", "Z+A",
-    "SRS", "SRK", "SRT", "SRZ", "SRA", "ZRS", "ZRK", "ZRT", "ZRZ", "ZRA",
-    "SFMS", "SFMK", "SFMT", "SFMZ", "SFMA", "ZFMS", "ZFMK", "ZFMT", "ZFMZ", "ZFMA",
-    "SF+RS", "SF+RK", "SF+RT", "SF+RZ", "SF+RA", "ZF+RS", "ZF+RK", "ZF+RT", "ZF+RZ", "ZF+RA",
-    "*S+S", "*S+K", "*S+T", "*S+Z", "*S+A", "*Z+S", "*Z+K", "*Z+T", "*Z+Z", "*Z+A",
-    "*SRS", "*SRK", "*SRT", "*SRZ", "*SRA", "*ZRS", "*ZRK", "*ZRT", "*ZRZ", "*ZRA",
-    "*SFMS", "*SFMK", "*SFMT", "*SFMZ", "*SFMA", "*ZFMS", "*ZFMK", "*ZFMT", "*ZFMZ", "*ZFMA",
-    "*SF+RS", "*SF+RK", "*SF+RT", "*SF+RZ", "*SF+RA", "*ZF+RS", "*ZF+RK", "*ZF+RT", "*ZF+RZ", "*ZF+RA",
-};
-#define DUAL_RESET_FROM 40u              /* CNFG from here restarts the phases */
-#define DUAL_BEND_K 1580u                /* the pitch envelope's step a block, Q16: a time constant of ~30 ms */
-#define DUAL_BYTES (sizeof(mt_vflt_t) * NVOICE)
-
-/* the band-limited saw (dsp.c's polyBLEP), as Mini-Tone's dsp.c osc_saw / osc_pulse */
-static inline int32_t mt_saw(uint32_t ph, uint32_t inc) { return ((int32_t)(ph >> 16) - 32768) - blep(ph, inc); }
-static inline int32_t mt_pulse(uint32_t ph, uint32_t inc, uint32_t pw) { return (mt_saw(ph, inc) - mt_saw(ph + pw, inc)) >> 1; }
-
-static inline int32_t dual_asym(uint32_t ph)
-{
-    uint32_t a = 0x60000000u, t = ph < a ? ph + ph / 3u : 0x80000000u + (ph - a) / 5u * 4u;
-    return sine_i(t);
-}
-static inline int32_t dual_w1(uint32_t w, uint32_t ph, uint32_t inc)
-{
-    return w ? (sine_i(ph) - mt_saw(ph, inc)) >> 1 : sine_i(ph);
-}
-static inline int32_t dual_w2(uint32_t w, uint32_t ph, uint32_t inc)
-{
-    switch (w) {
-    case 1: return dual_asym(ph);
-    case 2: return osc_tri(ph);
-    case 3: return (sine_i(ph) - mt_saw(ph, inc)) >> 1;
-    case 4: return mt_saw(ph, inc);
-    default: return sine_i(ph);
-    }
-}
-
-static mt_vflt_t *dual_flt_of(track_t *t, voice_t *v)
-{
-    mt_vflt_t *f = mt_mem(t, DUAL_BYTES);
-    return f ? f + (uint32_t)(v - t->v) % NVOICE : 0;
-}
-
-static void dual_note_on(track_t *t, voice_t *v)
-{
-    mt_vflt_t *f = dual_flt_of(t, v);
-    if ((uint32_t)t->p[P_E4] >= DUAL_RESET_FROM)
-        v->ph[0] = v->ph[1] = 0;
-    v->s[0] = v->s[1] = v->s[2] = 1 << 24;
-    if (f && !(v->env || v->env_out))                     /* the filter from rest (a retrigger keeps it) */
-        memset(f->f, 0, sizeof f->f);
-}
-
-static void dual_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
-{
-    const int16_t *p = t->p;
-    uint32_t cf = (uint32_t)p[P_E4] % 80u, mode = (cf % 40u) / 10u, w1 = (cf % 10u) / 5u, w2 = cf % 5u, i;
-    int32_t tune = p[P_E0], det = p[P_E1], bend = p[P_E5], bal = p[P_E6], drive = p[P_E7];
-    int32_t e1o = v->s[0], e2o = v->s[1], beo = v->s[2], e1n, e2n, ben;
-    int32_t b1 = 16384, b2 = 16384, l1, l2, d1, d2, bo, bn, tr;
-    int32_t p1o, p1n, p2o, p2n;
-    uint32_t inc1, inc2, ph0 = v->ph[0], ph1 = v->ph[1];
-    int32_t di1, di2, in1, in2;
-    mt_vflt_t *fs = dual_flt_of(t, v);
-    uint32_t fon = p[P_FMODE] != 0 && fs;
-    uflt_t rf;
-    if (!n)
-        return;
-    e1n = e1o - mulq16(e1o, ENV_EXP[p[P_E2] & 127]);
-    e2n = e2o - mulq16(e2o, ENV_EXP[p[P_E3] & 127]);
-    ben = beo - mulq16(beo, DUAL_BEND_K);
-    bo = (int32_t)((uint32_t)(beo >> 9) * (uint32_t)(bend * 3) >> 15);     /* the bend in 1/16 semitone, this block's ends */
-    bn = (int32_t)((uint32_t)(ben >> 9) * (uint32_t)(bend * 3) >> 15);
-    if (bal > 0)                                          /* oscillator 1 fades to the right */
-        b1 = 16384 - bal * 256;
-    else if (bal < 0)                                     /* oscillator 2 to the left */
-        b2 = 16384 + bal * 256;
-    b1 = b1 < 0 ? 0 : b1;
-    b2 = b2 < 0 ? 0 : b2;
-    p1o = clamp(m->pitch16 + tune * 16 + bo, 0, 2047);
-    p1n = clamp(m->pitch16 + tune * 16 + bn, 0, 2047);
-    p2o = clamp(m->pitch16 + (tune + det) * 16 + bo, 0, 2047);
-    p2n = clamp(m->pitch16 + (tune + det) * 16 + bn, 0, 2047);
-    in1 = (int32_t)tuned_pitch_inc((uint32_t)p1o);
-    in2 = (int32_t)tuned_pitch_inc((uint32_t)p2o);
-    di1 = ((int32_t)tuned_pitch_inc((uint32_t)p1n) - in1) / (int32_t)n;
-    di2 = ((int32_t)tuned_pitch_inc((uint32_t)p2n) - in2) / (int32_t)n;
-    l1 = e1o >> 9;
-    l2 = e2o >> 9;
-    d1 = ((e1n >> 9) - l1) / (int32_t)n;
-    d2 = ((e2n >> 9) - l2) / (int32_t)n;
-    tr = 32768 + mulq15((beo >> 9), bend * 258);          /* the transient: up to twice the level at the start of a bend */
-    if (fon)
-        uflt_set(&rf, p, (p[P_FCUT] << 8) + m->cutoff, m->pitch16, MT_M2K_VCO, MT_M2K_GAIN, MT_M2K_GAIN, &fs->drift, &fs->nst,
-                 MT_VFLT_SEED(t, v - t->v));
-    for (i = 0; i < n; i++) {
-        int32_t a1 = mulq15(l1, b1), a2 = mulq15(l2, b2), s, c;
-        inc1 = (uint32_t)in1;
-        inc2 = (uint32_t)in2;
-        if (mode >= 2u) {                                 /* FM: oscillator 2 modulates oscillator 1's phase */
-            int32_t mo = dual_w2(w2, ph1, inc2);
-            c = dual_w1(w1, ph0 + ((uint32_t)mulq15(mo, a2 << 1) << 17), inc1);
-            c = mulq15(c, a1 << 1);
-            s = mode == 3u ? mulq15(c, mulq15(dual_w2(w2, ph1, inc2), a2)) << 2 : c;
-        } else {
-            int32_t o1 = dual_w1(w1, ph0, inc1), o2 = dual_w2(w2, ph1, inc2);
-            s = mode == 1u ? mulq15(mulq15(o1, a1), mulq15(o2, a2)) << 2 : mulq15(o1, a1) + mulq15(o2, a2);
-        }
-        s = mulq15(s, tr) * 3 >> 2;                       /* (-2.5 dB: two oscillators at 50 % each are a full-scale sum) */
-        if (drive)
-            s = softclip(((s >> 2) * (int32_t)(256 + drive * 50)) >> 6);
-        else
-            s = clamp(s, -32767, 32767);
-        if (fon)
-            s = uflt_run(&rf, fs->f[0], s);
-        out[i] += voice_amp(s, m, i);
-        ph0 += inc1;
-        ph1 += inc2;
-        in1 += di1;
-        in2 += di2;
-        l1 += d1;
-        l2 += d2;
-    }
-    v->ph[0] = ph0;
-    v->ph[1] = ph1;
-    v->s[0] = e1n;
-    v->s[1] = e2n;
-    v->s[2] = ben;
-}
-
-/* name, {TUNE, DET, DEC1, DEC2, CNFG, BEND, BAL, OVER}, {A D S R}, fenv, mono (Mini-Tone's) */
-static const preset_t DUAL_PRESETS[] = {
-    {"FM BELL", {0, 19, 100, 70, 60, 0, 0, 0}, {0, 64, 127, 40}, 0, 0},
-    {"SAW+SINE BASS", {0, -12, 127, 127, 4, 0, 0, 20}, {0, 64, 127, 25}, 0, 1},
-    {"DUAL LEAD", {0, 12, 127, 127, 9, 0, 0, 10}, {0, 64, 127, 40}, 0, 1},
-    {"FM BASS", {0, 0, 127, 60, 22, 20, 0, 0}, {0, 64, 127, 25}, 0, 1},
-    {"F+R GLASS", {0, 7, 110, 90, 30, 0, 0, 0}, {10, 64, 127, 60}, 0, 0},
-    {"RESO LEAD", {0, 12, 127, 127, 9, 0, 0, 10}, {0, 64, 127, 40}, 30, 1},   /* (its FILTER: eng_uflt.c) */
-};
-
-static const engine_t ENG_DUAL = {
-    .name = "DUALVCO",
-    .page_title = {"OSC", "MIX"},
-    .edit = {
-        {"TUNE", F_SEMI, -24, 24, 0, 0, 0},
-        {"DET", F_SEMI, -48, 48, 7, 0, 0},
-        {"DEC1", F_TIME, 0, 127, 100, 0, 0},
-        {"DEC2", F_TIME, 0, 127, 80, 0, 0},
-        {"CNFG", F_ENUM, 0, 79, 0, N_DUAL_CNFG, 0},
-        {"BEND", F_PCT, 0, 127, 0, 0, 0},
-        {"BAL", F_BIPCT, -64, 63, 0, 0, 0},
-        {"OVER", F_PCT, 0, 127, 0, 0, 0},
-    },
-    .presets = DUAL_PRESETS,
-    .npresets = NELEM(DUAL_PRESETS),
-    .note_on = dual_note_on,
-    .render = dual_render,
-    .knob = {P_E1, P_E4, P_E5, P_E7},
-    .poly = DUAL_POLY,
-};
-
-/* =================================================================================================== ANALOG4 === */
-/* A two-oscillator subtractive voice in the manner of Elektron's Analog Four (Mini-Tone's digital imitation, from its
- * published description; no Elektron code or data): two oscillators with a sub oscillator and noise, two filters (in
- * series or in parallel), a filter envelope and a second, one-shot envelope. EDIT 1 (OSC 1): WAV1 (SIN TRI SAW PLS),
- * PW1, TUN1, SUB (a sine an octave below); EDIT 2 (OSC 2): WAV2, PW2, TUN2, FIN2. MIX: LEV1 LEV2 NOIS SYNC. FILTER (the
- * page, eng_uflt.c): filter 1. F1 ENV: FATK FDEC FSUS FREL, its amount F1EN (on F1 MOD with DRV, the drive into the
- * filters): the cutoff is CUT at the envelope's top and falls by F1EN x (1 - envelope). FLT 2: F2MD (LP / BP / HP, S in
- * series after filter 1, P in parallel), CUT2, RES2, KEY (both filters' key tracking, from C4). ENV 2: E2AT E2DC, its
- * amount E2AM and destination E2DS (OFF, PTCH+, PTCH-: both pitches up to two octaves and back, PW, F2: filter 2's
- * cutoff). The amplitude is the track's ADSR. Voice: ph[0] ph[1] ph[2] the oscillators and the sub, s[4] the filter
- * envelope and s[5] ENV 2 (Q24), s[6] their stages, s[7] the noise; the filters' states in the part's memory. */
-#define A4_POLY 4
-#define AP_FA P_FM1_ATK          /* the filter envelope: A D S R in this order (a4_adsr reads them as an array) */
-#define AP_FD P_FM1_DEC
-#define AP_FS P_FM1_SUS
-#define AP_FR P_FM1_REL
-#define AP_LEV1 P_FM1_LEVEL
-#define AP_GA P_FM2_ATK          /* ENV 2: ATK DEC, AMT, DST */
-#define AP_GD P_FM2_DEC
-#define AP_GAM P_FM2_SUS
-#define AP_GDS P_FM2_REL
-#define AP_LEV2 P_FM2_LEVEL
-#define AP_NOIS P_FM3_ATK
-#define AP_SYNC P_FM3_DEC
-#define AP_F1EN P_FM3_SUS        /* (P_FM3_REL and P_FM3_LEVEL, Mini-Tone's RES1 and CUT1: the FILTER page's) */
-#define AP_DRV P_FM4_ATK
-#define AP_F2MD P_FM4_DEC
-#define AP_KEY P_FM4_SUS         /* the filters' key tracking */
-#define AP_RES2 P_FM4_REL
-#define AP_CUT2 P_FM4_LEVEL
-_Static_assert(AP_FS == AP_FA + 2 && AP_FR == AP_FA + 3 && AP_GDS == AP_GA + 3, "a4_adsr reads A D S R as an array");
-
-static const char *const N_A4_WAVE[] = {"SIN", "TRI", "SAW", "PLS"};
-static const char *const N_A4_SYNC[] = {"OFF", "ON"};
-static const char *const N_A4_F2MD[] = {"LP-S", "BP-S", "HP-S", "LP-P", "BP-P", "HP-P"};
-static const char *const N_A4_E2DS[] = {"OFF", "PTCH+", "PTCH-", "PW", "F2"};
-#define A4_E2_UP 1u
-#define A4_E2_DOWN 2u
-#define A4_E2_PW 3u
-#define A4_E2_F2 4u
-
-static const param_desc_t A4_TD[P_FM4_LEVEL - P_FM1_ATK + 1] = {
-    [AP_FA - P_FM1_ATK] = {"FATK", F_TIME, 0, 127, 0, 0, 0},
-    [AP_FD - P_FM1_ATK] = {"FDEC", F_TIME, 0, 127, 0, 0, 0},
-    [AP_FS - P_FM1_ATK] = {"FSUS", F_PCT, 0, 127, 127, 0, 0},
-    [AP_FR - P_FM1_ATK] = {"FREL", F_TIME, 0, 127, 0, 0, 0},
-    [AP_LEV1 - P_FM1_ATK] = {"LEV1", F_PCT, 0, 127, 127, 0, 0},
-    [AP_GA - P_FM1_ATK] = {"E2AT", F_TIME, 0, 127, 0, 0, 0},
-    [AP_GD - P_FM1_ATK] = {"E2DC", F_TIME, 0, 127, 0, 0, 0},
-    [AP_GAM - P_FM1_ATK] = {"E2AM", F_PCT, 0, 127, 127, 0, 0},
-    [AP_GDS - P_FM1_ATK] = {"E2DS", F_ENUM, 0, 4, 0, N_A4_E2DS, 0},
-    [AP_LEV2 - P_FM1_ATK] = {"LEV2", F_PCT, 0, 127, 127, 0, 0},
-    [AP_NOIS - P_FM1_ATK] = {"NOIS", F_PCT, 0, 127, 0, 0, 0},
-    [AP_SYNC - P_FM1_ATK] = {"SYNC", F_ENUM, 0, 1, 0, N_A4_SYNC, 0},
-    [AP_F1EN - P_FM1_ATK] = {"F1EN", F_PCT, 0, 127, 127, 0, 0},
-    [AP_DRV - P_FM1_ATK] = {"DRV", F_PCT, 0, 127, 0, 0, 0},
-    [AP_F2MD - P_FM1_ATK] = {"F2MD", F_ENUM, 0, 5, 0, N_A4_F2MD, 0},
-    [AP_KEY - P_FM1_ATK] = {"KEY", F_PCT, 0, 127, 127, 0, 0},
-    [AP_RES2 - P_FM1_ATK] = {"RES2", F_PCT, 0, 127, 0, 0, 0},
-    [AP_CUT2 - P_FM1_ATK] = {"CUT2", F_CUTOFF, 0, 127, 127, 0, 0},
-};
-
-typedef struct {
-    uint32_t cnt;                /* the notes started: the noise's seed */
-    mt_vflt_t f[NVOICE][2];      /* each voice's filters 1 and 2 (f[k][1].f[0]: filter 2's states) */
-} a4_part_t;
-#define A4_BYTES sizeof(a4_part_t)
-
-/* an ADSR (a[0..3] = A D S R) or, with ad, only its A and D (it falls to 0 after the attack), one control tick; st: 0
- * attack, 1 decay / sustain, 2 release. Q24 */
-static int32_t a4_adsr(const int16_t *a, int32_t e, uint32_t *st, uint32_t gate, uint32_t ad)
-{
-    if (!gate && !ad)
-        *st = 2;
-    if (*st == 0) {
-        if (!a[0]) {
-            e = 1 << 24;
-        } else {
-            e += (int32_t)ENV_LIN[a[0] & 127];
-        }
-        if (e >= (1 << 24)) {
-            e = 1 << 24;
-            *st = 1;
-        }
-    } else if (*st == 1) {
-        int32_t tg = ad ? 0 : a[2] >= 127 ? 1 << 24 : (int32_t)a[2] << 17;
-        e += mulq16(tg - e, ENV_EXP[a[1] & 127]);
-    } else {
-        e -= mulq16(e, ENV_EXP[a[3] & 127]);
-    }
-    return clamp(e, 0, 1 << 24);
-}
-
-static void a4_note_on(track_t *t, voice_t *v)
-{
-    a4_part_t *P = mt_mem(t, A4_BYTES);
-    uint32_t i, k = (uint32_t)(v - t->v) % NVOICE;
-    if (!(v->env || v->env_out)) {                    /* a voice from silence: everything from zero */
-        v->ph[0] = v->ph[1] = v->ph[2] = 0;
-        for (i = 0; i < 6u; i++)
-            v->s[i] = 0;
-        if (P)
-            memset(P->f[k], 0, sizeof P->f[k]);
-        v->s[7] = (int32_t)((((v->note + 1u) * 0x9E3779B9u) ^ ((P ? ++P->cnt : 1u) * 0xC2B2AE35u)) | 1u);
-    }
-    v->s[6] = 0;                                      /* both envelopes attack (a retrigger starts from where they are) */
-    if (!v->s[7])
-        v->s[7] = 0x2545F491;
-}
-
-/* the oscillator waves: SIN TRI SAW PLS */
-static inline int32_t a4_osc(uint32_t w, uint32_t ph, uint32_t inc, uint32_t pw)
-{
-    switch (w) {
-    case 1: return osc_tri(ph);
-    case 2: return mt_saw(ph, inc);
-    case 3: return mt_pulse(ph, inc, pw);
-    default: return sine_i(ph);
-    }
-}
-
-static inline int32_t a4_xamt(int32_t e15, int32_t am) { return (e15 * am) >> 7; }   /* ENV 2's amount, 0..32512 */
-
-/* filter 1's cutoff: CUT is where the envelope's top (1.0, which FSUS 127 holds) puts it, the envelope closing it by
- * (1 - envelope) x F1EN, up to the whole range (127 steps); then the key and the track's FLT routing */
-static inline int32_t a4_cut(int32_t knob, int32_t env15, int32_t amt, int32_t key, int32_t mod)
-{
-    return (knob << 8) - (((32767 - env15) * amt) >> 7) + key + mod;
-}
-
-static void a4_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
-{
-    const int16_t *p = t->p;
-    a4_part_t *P = mt_mem(t, A4_BYTES);
-    uint32_t w1 = (uint32_t)p[P_E0] & 3u, w2 = (uint32_t)p[P_E4] & 3u, i, st = (uint32_t)v->s[6], vk;
-    uint32_t fst = st & 3u, xst = (st >> 4) & 3u, f2m = (uint32_t)p[AP_F2MD] % 6u, f2ty = f2m % 3u, par = f2m >= 3u;
-    uint32_t ds = (uint32_t)p[AP_GDS] % 5u, sync = (uint32_t)p[AP_SYNC] & 1u, xst2, f1on, f2on;
-    int32_t fe, xe, fe15, xe15, zo = 0, zn = 0, pwx = 0, c2x = 0, key, cut2;
-    int32_t pw12, l1 = p[AP_LEV1] * 258, l2 = p[AP_LEV2] * 258, ls = p[P_E3] * 258, ln = p[AP_NOIS] * 258;
-    int32_t drv = p[AP_DRV], drive = 32768 + drv * 512, ct = p[P_E7] * 2367 / 1000, rng = v->s[7];
-    int32_t p1o, p1n, p2o, p2n, in1, in2, di1, di2;
-    uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2], pw;
-    uflt_t f1, f2;
-    mt_vflt_t *s1, *s2;
-    if (!n || !P)
-        return;
-    vk = (uint32_t)(v - t->v) % NVOICE;
-    s1 = &P->f[vk][0];
-    s2 = &P->f[vk][1];
-    fe = a4_adsr(&p[AP_FA], v->s[4], &fst, v->gate, 0);
-    xe = a4_adsr(&p[AP_GA], v->s[5], &xst, 1, 1);
-    xst2 = xst;
-    fe15 = fe >> 9;
-    xe15 = xe >> 9;
-    if (ds == A4_E2_PW)
-        pwx = a4_xamt(xe15, p[AP_GAM]) >> 3;           /* 0..4064: the 12-bit width */
-    else if (ds == A4_E2_F2)
-        c2x = a4_xamt(xe15, p[AP_GAM]);                /* up to the whole range of cutoffs */
-    key = (((m->pitch16 - 960) * 19) >> 1) * p[AP_KEY] / 127;   /* KEY 100 %: half a step a semitone */
-    pw12 = clamp(p[P_E1] * 32 + pwx + ((m->shape - (64 << 8)) >> 3), 16, 4080);
-    pw = (uint32_t)pw12 << 20;
-    f1on = p[P_FMODE] != 0;
-    if (f1on)
-        uflt_set(&f1, p, a4_cut(p[P_FCUT], fe15, p[AP_F1EN], p[P_FMODE] == UF_M2K ? 0 : key, m->cutoff), m->pitch16,
-                 MT_M2K_VCO, MT_M2K_GAIN, MT_M2K_GAIN, &s1->drift, &s1->nst, MT_VFLT_SEED(t, vk));   /* (M2K: its own key) */
-    cut2 = (p[AP_CUT2] << 8) + key + m->cutoff + c2x;
-    f2on = par || f2ty || p[AP_RES2] || cut2 < (127 << 8);   /* (an open low-pass in series: nothing to do) */
-    if (f2on)
-        uflt_coef(&f2, f2ty + 1u, cut2, p[AP_RES2], &s2->drift, &s2->nst, MT_VFLT_SEED(t, vk + NVOICE));
-    if (ds == A4_E2_UP || ds == A4_E2_DOWN) {          /* the zap falls over the block */
-        zo = a4_xamt(xe15, p[AP_GAM]) * 384 >> 15;     /* up to two octaves, in 1/16 semitone */
-        zn = a4_xamt(a4_adsr(&p[AP_GA], xe, &xst2, 1, 1) >> 9, p[AP_GAM]) * 384 >> 15;
-        if (ds == A4_E2_DOWN) {
-            zo = -zo;
-            zn = -zn;
-        }
-    }
-    p1o = clamp(m->pitch16 + p[P_E2] * 16 + zo, 0, 2047);
-    p1n = clamp(m->pitch16 + p[P_E2] * 16 + zn, 0, 2047);
-    p2o = clamp(m->pitch16 + p[P_E6] * 16 + zo, 0, 2047);
-    p2n = clamp(m->pitch16 + p[P_E6] * 16 + zn, 0, 2047);
-    in1 = (int32_t)tuned_pitch_inc((uint32_t)p1o);
-    in2 = (int32_t)tuned_pitch_inc((uint32_t)p2o);
-    di1 = ((int32_t)tuned_pitch_inc((uint32_t)p1n) - in1) / (int32_t)n;
-    di2 = ((int32_t)tuned_pitch_inc((uint32_t)p2n) - in2) / (int32_t)n;
-    in1 += (in1 >> 12) * m->fine;                      /* UNISON, TUNE and bend below 1/16 semitone */
-    in2 += (in2 >> 12) * (m->fine + ct);
-    for (i = 0; i < n; i++) {
-        int32_t s, o1, o2, o3 = 0, nz = 0, acc, y;
-        uint32_t oph = ph0;
-        o1 = a4_osc(w1, ph0, (uint32_t)in1, pw);
-        ph0 += (uint32_t)in1;
-        if (sync && ph0 < oph)
-            ph1 = 0;                                   /* osc 2 restarts with every cycle of osc 1 */
-        o2 = a4_osc(w2, ph1, (uint32_t)in2, pw);
-        ph1 += (uint32_t)in2;
-        if (ls) {
-            o3 = sine_i(ph2);
-            ph2 += (uint32_t)in1 >> 1;                 /* one octave below oscillator 1 */
-        }
-        if (ln)
-            nz = (int32_t)noise32(&rng) >> 16;
-        acc = mulq15(o1, l1) + mulq15(o2, l2) + mulq15(o3, ls) + mulq15(nz, ln);
-        s = clamp(acc * 5 >> 3, -65535, 65535);        /* two full oscillators peak at 1.25 */
-        if (drv)
-            s = softclip(((s >> 2) * (drive >> 2)) >> 11);   /* (Mini-Tone: halved into its filters, doubled out) */
-        s = clamp(s, -32767, 32767);
-        y = f1on ? uflt_run(&f1, s1->f[0], s) : s;
-        if (par)
-            y = ((y + uflt_run(&f2, s2->f[0], s)) * 23) >> 5;   /* (-3 dB: two paths) */
-        else if (f2on)
-            y = uflt_run(&f2, s2->f[0], y);
-        out[i] += voice_amp(y, m, i);
-        in1 += di1;
-        in2 += di2;
-    }
-    v->ph[0] = ph0;
-    v->ph[1] = ph1;
-    v->ph[2] = ph2;
-    v->s[4] = fe;
-    v->s[5] = xe;
-    v->s[6] = (int32_t)(fst | (xst << 4));
-    v->s[7] = rng;
-}
-
-/* name, {WAV1, PW1, TUN1, SUB, WAV2, PW2, TUN2, FIN2}, {A D S R}, fenv, mono (Mini-Tone's; their filter 1 on the FILTER
- * page: eng_uflt.c) */
-static const preset_t A4_PRESETS[] = {
-    {"SAW BASS", {2, 64, 0, 0, 2, 64, -12, 6}, {0, 60, 100, 25}, 0, 1},
-    {"PWM LEAD", {3, 40, 0, 0, 3, 90, 0, -7}, {0, 70, 100, 40}, 0, 1},
-    {"SYNC LEAD", {2, 64, 0, 0, 2, 64, 7, 0}, {0, 70, 100, 35}, 0, 1},
-    {"WARM PAD", {2, 64, 0, 40, 3, 70, 0, 9}, {70, 90, 110, 85}, 0, 0},
-};
-typedef struct {
-    int8_t fa, fd, fs, fr, lev1, lev2, ga, gd, gam, gds, nois, sync, f1en, drv, f2md, key, res2, cut2;
-} a4_x_t;
-static const a4_x_t A4_X[NELEM(A4_PRESETS)] = {
-    /* fa fd fs fr lev1 lev2 ga gd gam gds nois sync f1en drv f2md key res2 cut2 */
-    {0, 55, 30, 30, 127, 100, 0, 0, 127, 0, 0, 0, 70, 10, 0, 127, 0, 127},       /* SAW BASS */
-    {0, 70, 127, 40, 127, 127, 0, 0, 127, 0, 0, 0, 0, 0, 0, 127, 0, 127},        /* PWM LEAD */
-    {0, 60, 80, 40, 127, 100, 0, 0, 127, 0, 0, 1, 40, 0, 0, 127, 0, 127},        /* SYNC LEAD */
-    {40, 80, 100, 80, 90, 90, 0, 0, 127, 0, 5, 0, 25, 0, 0, 127, 0, 127},        /* WARM PAD */
-};
-
-static const engine_t ENG_ANA4 = {
-    .name = "ANALOG4",
-    .page_title = {"OSC 1", "OSC 2"},
-    .edit = {
-        {"WAV1", F_ENUM, 0, 3, 2, N_A4_WAVE, 0},
-        {"PW1", F_PCT, 0, 127, 64, 0, 0},
-        {"TUN1", F_INT, -24, 24, 0, 0, "st"},
-        {"SUB", F_PCT, 0, 127, 0, 0, 0},
-        {"WAV2", F_ENUM, 0, 3, 2, N_A4_WAVE, 0},
-        {"PW2", F_PCT, 0, 127, 64, 0, 0},
-        {"TUN2", F_INT, -24, 24, 0, 0, "st"},
-        {"FIN2", F_INT, -64, 63, 0, 0, "ct"},
-    },
-    .presets = A4_PRESETS,
-    .npresets = NELEM(A4_PRESETS),
-    .note_on = a4_note_on,
-    .render = a4_render,
-    .knob = {P_E0, P_E1, P_E4, P_E7},
-    .poly = A4_POLY,
-    .keep = 0xF0,                /* the envelopes' levels and stages (s4 s5 s6), the noise (s7) */
-};
-
 /* ===================================================================================================== shared === */
 /* the operator slots' descriptors of an engine here (params.c track_desc, param_desc_of), 0: TP's */
 static const param_desc_t *mt_tdesc(uint32_t e, uint32_t id)
@@ -833,14 +393,14 @@ static const param_desc_t *mt_tdesc(uint32_t e, uint32_t id)
     const param_desc_t *d;
     if (id < P_FM1_ATK || id > P_FM4_LEVEL)
         return 0;
-    d = e == ENGI_FMTONE ? &FMT_TD[id - P_FM1_ATK] : e == ENGI_ANA4 ? &A4_TD[id - P_FM1_ATK] : 0;
+    d = e == ENGI_FMTONE ? &FMT_TD[id - P_FM1_ATK] : 0;
     return d && d->label ? d : 0;
 }
 
 /* the part memory an engine here keeps (engines.c eng_state_size), 0: none */
 static uint32_t mt_state_size(uint32_t e)
 {
-    return e == ENGI_FMTONE ? FMT_BYTES : e == ENGI_DUAL ? DUAL_BYTES : e == ENGI_ANA4 ? A4_BYTES : 0;
+    return e == ENGI_FMTONE ? FMT_BYTES : 0;
 }
 
 /* the preset a track just loaded (ui.c apply_preset_to, tests/hostsim.c): its operator slots (the common part of a
@@ -868,12 +428,5 @@ static void mt_track_loaded(track_t *t)
             t->p[P_ED_PIT] = x->ed[0];
             t->p[P_ED_SHP] = x->ed[1];
         }
-    } else if (t->eng_req == ENGI_ANA4) {
-        const a4_x_t *x = &A4_X[(uint32_t)t->preset % NELEM(A4_X)];
-        t->p[AP_FA] = x->fa; t->p[AP_FD] = x->fd; t->p[AP_FS] = x->fs; t->p[AP_FR] = x->fr;
-        t->p[AP_LEV1] = x->lev1; t->p[AP_LEV2] = x->lev2;
-        t->p[AP_GA] = x->ga; t->p[AP_GD] = x->gd; t->p[AP_GAM] = x->gam; t->p[AP_GDS] = x->gds;
-        t->p[AP_NOIS] = x->nois; t->p[AP_SYNC] = x->sync; t->p[AP_F1EN] = x->f1en; t->p[AP_DRV] = x->drv;
-        t->p[AP_F2MD] = x->f2md; t->p[AP_KEY] = x->key; t->p[AP_RES2] = x->res2; t->p[AP_CUT2] = x->cut2;
     }
 }

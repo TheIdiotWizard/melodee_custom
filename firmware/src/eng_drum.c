@@ -327,6 +327,22 @@ static void step_to_grid(step_t *s)
 /* lanes hit since the UI last looked, a bit per lane and track: Stage flashes their names (ui_stage.c) */
 static volatile uint8_t drum_flash[NTRK];
 
+/* lane mute / solo (drum_lane_ms, the LANE M/S pages): live state, never stored (as track_solo). A lane sounds when it
+ * is not muted and, if any lane of the track is soloed, is one of them. A muted lane is gated at its hit (a sequenced
+ * step on any engine: seq.c; DRM's: drm_hit) and DRM also ramps its gain down, so a ringing tail is cut without a click */
+static uint32_t drum_lane_audible(uint32_t part, uint32_t lane)
+{
+    const int16_t *ms = drum_lane_ms[part % NTRK];
+    uint32_t any = 0, i;
+    if (ms[lane & 7u] == 1)
+        return 0;
+    if (ms[lane & 7u] == 2)
+        return 1;
+    for (i = 0; i < 8u; i++)
+        any |= ms[i] == 2;
+    return !any;
+}
+
 /* --------------------------------------------------------------- the lanes --- */
 #define DRM_EASE 5                               /* a retrigger's step eases out: >> 5 a sample (0.7 ms) */
 #define DRM_FADE 128                             /* a choked open hat, a recorded hit's end: samples of fade */
@@ -381,6 +397,8 @@ static void drm_hit(track_t *t, uint32_t note, uint32_t vel)
         return;
     uint32_t lane = DV_TYPE_LANE[drum_gm(t->p, note, &st)], m = drm_model(drum_patch_of((uint32_t)(t - trk)), lane);
     drm_ch_t *c = &K->ch[lane];
+    if (!drum_lane_audible((uint32_t)(t - trk), lane))
+        return;                                  /* (a muted lane: no new hit; its tail is ramped out in drm_render) */
     int32_t acc = clamp(t->p[P_E2], 0, 127), v = 127 - acc * (127 - (int32_t)(vel > 127u ? 127u : vel)) / 127;
     if (lane == DV_HATC && K->ch[DV_HATO].on && !K->ch[DV_HATO].fade)
         K->ch[DV_HATO].fade = DRM_FADE;
@@ -454,7 +472,7 @@ static __attribute__((noinline)) void drm_render(track_t *t, int32_t *out, uint3
             if (c->on && c->left > 0 && (c->left -= (int32_t)n) <= 0 && !c->fade)
                 c->fade = DRM_FADE;              /* a recorded hit's end */
         }
-        g1 = (int32_t)(((int64_t)drm_level(p, k) * DRM_GAIN[c->m]) >> 12);
+        g1 = drum_lane_audible((uint32_t)(t - trk), k) ? (int32_t)(((int64_t)drm_level(p, k) * DRM_GAIN[c->m]) >> 12) : 0;
         g0 = c->g < 0 ? g1 : c->g;
         c->g = g1;
         for (i = 0; i < n; i++) {
@@ -489,7 +507,8 @@ static __attribute__((noinline)) void drm_render(track_t *t, int32_t *out, uint3
 /* ------------------------------------------------------------- the engine --- */
 static void drum_note_on(track_t *t, voice_t *v)
 {
-    drum_flash[(uint32_t)(t - trk) % NTRK] |= (uint8_t)(1u << drum_lane(v->note));
+    if (drum_lane_audible((uint32_t)(t - trk), drum_lane(v->note)))
+        drum_flash[(uint32_t)(t - trk) % NTRK] |= (uint8_t)(1u << drum_lane(v->note));
     v->s[3] = (int32_t)drum_event_length;
     v->s[4] = drum_event_pitch;
     v->s[5] = 0;

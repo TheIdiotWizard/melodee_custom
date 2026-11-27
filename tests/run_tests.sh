@@ -58,17 +58,11 @@
 #                   track stems through the real mixer (usb_audio_tracks_test.c).
 # web (web/test_web.mjs): the editor protocol against its mock device, whose tables must equal the
 #                   firmware's (tests/descdump.c -> build/host/desc.json), the package builder, the updater.
-# PHYS (tests/phys_test.c): stability over the whole parameter and pitch range, the worst-case cost against
-#                   the heaviest factory preset, demos in build/phys_demo/; tests/phys_ref.cpp compares the
-#                   fixed-point models with DaisySP's float originals when DaisySP is there (DAISYSP=path).
 # DRM (tests/drm_test.c): the DRUM engine (src/eng_drum.c, Hortator's models in src/drm/): every model sounds,
 #                   ends, stays under full scale and renders the same twice; the kits' levels next to the 808 kit of
 #                   1.3.5; a kit stored and read back exactly in the old record (drum_patch_t, its wire bytes); the
 #                   lanes on one voice, a retrigger without a step, the hat choke, a recorded length, the knobs live;
 #                   a DRUM kit of 1.3.5 converted; demos in build/drm_demo/.
-# NOISE (tests/noise_test.c): the engine (src/eng_noise.c): COLR's slope (white, pink, brown), the filter and the
-#                   register clock following the key, META periodic at the key, no DC, no clipping at the
-#                   corners, a note from silence the same twice, the cost per voice; demos in build/noise_demo/.
 # FM6 (tests/fm6_test.c): the 6-operator FM engine (src/eng_fm6.c, src/fm6_core.c) against the DX7: the 32 algorithms
 #                   against its diagrams, pitch, levels, envelopes, modulation; no DC / clipping over the factory
 #                   patches, the macros (neutral at 0, their directions), factory presets, pack / unpack and the SysEx layouts,
@@ -254,19 +248,6 @@ prophet() {
             "$P5/P5_Factory_Programs_FACTORY_v1.03.syx" "$P5/P5_Factory_Programs_USER_v1.03.syx"
     fi
 }
-phys_ref() {
-    D=${DAISYSP:-vendor/DaisySP}/Source
-    if [ ! -d "$D/PhysicalModeling" ] || ! command -v c++ >/dev/null 2>&1; then
-        echo "== skip PHYS reference test (no DaisySP: set DAISYSP to a checkout)"
-        return
-    fi
-    $CC -DMELODEE_LEGACY_EXTRAS=1 -O2 $FW -Itests -c -o "$OUT/phys_fixed.o" tests/phys_fixed.c &&
-        c++ -O2 -std=c++14 -w -I"$D" -I"$D/Utility" -o "$OUT/phys_ref" tests/phys_ref.cpp \
-            "$D/PhysicalModeling/modalvoice.cpp" "$D/PhysicalModeling/resonator.cpp" "$D/PhysicalModeling/stringvoice.cpp" \
-            "$D/PhysicalModeling/KarplusString.cpp" "$D/Filters/svf.cpp" "$D/Utility/dcblock.cpp" \
-            "$D/Dynamics/crossfade.cpp" "$OUT/phys_fixed.o" || { fail "compile tests/phys_ref.cpp"; return; }
-    step "PHYS: the fixed-point models against DaisySP's float originals (mode frequencies, decays, Svf)" "$OUT/phys_ref"
-}
 
 # ------------------------------------------------------------------ tests ---
 # the longest first: they set the length of the run
@@ -309,10 +290,10 @@ if core; then
     run "CPU live takes: native replay comparison, timed input, failure cleanup and guarded restoration" "$PY" tests/audio_cpu_take_test.py
     run "target budget: natural loops and FPU decoding" "$PY" tests/target_budget_test.py
     t "retired synth identities, project/user patch preservation and favorites" engine_retirement_test -O2 $FW
-    t "shipping engines: LOFI WHEEL PHYS NOISE VOX (5), MONO2K's and Mini-Tone's; PULS in 24; CZ-1 TRIO PAR DYN NOIS retired; PRESETS round trip (shipping build)" engine_retirement_felucca:engine_retirement_test -O2 $FWS
+    t "shipping engines: GOLANA FMTONE ENS WAV LOFI VOICE WHEEL DRUM; SAW PULS DUALVCO ANALOG4 PHYS NOISE CZ-1 TRIO PAR DYN NOIS retired; PRESETS round trip (shipping build)" engine_retirement_felucca:engine_retirement_test -O2 $FWS
     t "MONO2K, NOISE and Mini-Tone engines: presets, the first note after silence, the FILTER, CC 74 / 71, a relative MIDI MODE" m2k_test -O2 $FWS
+    t "DRM lane mute / solo: gating, per-track state, MUTE over SOLO" drum_lane_ms_test -O2 $FWS
     t "ENV > DRIVE: each voice's drive before its amp, its shapes, VEL, FUZZ's DC, the FX picker without DRIVE" drive_test -O2 $FWS
-    t "VOX (MONO2K's VOX-6): its presets' levels, VOC2's formant, VOIC's whisper, the fade-in and legato" vox_test -O2 $FWS
     t "MONO2K and Mini-Tone engines in the UI: the FILTER page (theirs only, not NOISE), FMTONE / ANALOG4's own pages" m2k_ui_test $FWS
     t "capture gating, derived caches and silent-track clocks" performance_test -DMELODEE_LEGACY_EXTRAS=1 -O2 $FW
     t "canvas drawing overlaps DMA without changing pending pixels" lcd_overlap_test -O1 -w -Ibuild/gen
@@ -440,13 +421,11 @@ fi
 
 if sound && [ $TABLES = 1 ]; then
     mkdir -p build/mod_demo \
-        build/phys_demo build/drum_demo build/noise_demo build/noise_ship_demo build/fm6_demo
+        build/drum_demo build/fm6_demo
     t "regression: golden renders, health, voices, CPU budget" regress -O2 $FW -- \
         "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
     t "regression, shipping engines: golden renders, health, voices, CPU budget" regress_felucca:regress -O2 $FWS -- \
         "$OUT/regress_felucca" tests/golden_felucca.txt tests/cpu_baseline_felucca.txt
-    t "PHYS: stability C-1..G9 over the parameter corners, worst-case cost against PHASE WIRE, demos" phys_test \
-        -DMELODEE_LEGACY_EXTRAS=1 -O2 $FW -- "$OUT/phys_test" build/phys_demo
     t "paired FM6/Prophet voices: serial/concurrent sample equality and eight-voice allocation" dual_core_test \
         -O2 $FW -pthread
     t "audio: 1296 ordered engine assignments, releases, controls and concurrent PCM parity" audio_matrix_test -O2 $FW -pthread
@@ -479,14 +458,9 @@ if sound && [ $TABLES = 1 ]; then
     t "CZ: oscillator boundaries, native rate/target envelopes and independent lines" phase_test \
         -DMELODEE_LEGACY_EXTRAS=1 -O2 $FW
     t "SID: oscillator/LFSR/register semantics, revisions and 32 factory presets" sid_test -O2 $FW
-    job phys_ref
     mkdir -p build/drm_demo
     t "DRM: 29 models, ten kits, levels, storage, one voice, choke, length, live knobs, 1.3.5 kits converted, demos" \
         drm_test -O2 $FWS -- "$OUT/drm_test" build/drm_demo
-    t "NOISE: colour slopes, key-tracked filter and clock, META period, DC, clipping, retrigger, cost, demos" noise_test \
-        -DMELODEE_LEGACY_EXTRAS=1 -O2 $FW -- "$OUT/noise_test" build/noise_demo
-    t "NOISE in the shipping build (1.2.8, NOIS's place): the same checks" noise_ship:noise_test -O2 $FWS -- \
-        "$OUT/noise_ship" build/noise_ship_demo
     t "FM6: the DX7's algorithms, pitch, levels, envelopes, modulation; DC, clipping, macros, patches, voices, cost, demos" \
         fm6_test -O2 $FW -- "$OUT/fm6_test" build/fm6_demo
     t "FM6: native fp32 AMS against the double reference, every modulation" fm6_ams_test -O2 $FW

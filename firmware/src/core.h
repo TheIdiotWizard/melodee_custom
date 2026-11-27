@@ -74,6 +74,9 @@ _Static_assert(NSTEP <= 128u && NTRK * NPAT <= 128u, "recorded-note identifiers 
 #define MELODEE_LEGACY_EXTRAS 0 /* reference tests only: retired TRIO, WHEEL and PHYS; PHASE, VOICE and NOISE (retired
                                  * 2026-10-10: the flash for the redesign; CZ-1 keeps PHASE's phase-distortion core) */
 #endif
+#ifndef MELODEE_GOLANA
+#define MELODEE_GOLANA 1 /* GOLANA (engine 14): the Golana oscillator section, edited on Melodee's own pages (eng_golana.c) */
+#endif
 #ifndef MELODEE_WHEEL
 #define MELODEE_WHEEL 1 /* WHEEL (engine 7): Felucca's tonewheel organ, restored as a shipping engine. 0: retired again */
 #endif
@@ -90,9 +93,10 @@ _Static_assert(NSTEP <= 128u && NTRK * NPAT <= 128u, "recorded-note identifiers 
 #define ENGI_FMTONE 29u          /* Mini-Tone's FMTONE, DUALVCO and ANALOG4 (1.2.6: eng_mt.c) */
 #define ENGI_DUAL 30u
 #define ENGI_ANA4 31u
-#define ENGI_VOX 5u               /* VOX: MONO2K's VOX-6 (eng_vox.c), in retired VOICE's number (1.3.5; the shipping build).
-                                  * 1.3.4 stored it as 16, which is USER_GENERAL to the browser (16..18, 20: preset
-                                  * namespaces, never engines); eng_stored reads 16 as VOX */
+#define ENGI_VOICE 5u            /* VOICE: Felucca's formant singer (eng_formant.c), back in its own number; VOX (MONO2K's VOX-6 of 1.3.5, eng_vox.c) is gone */
+#define ENGI_GOLANA 14u          /* GOLANA (eng_golana.c): Gadlele's Golana oscillators, in a number no engine ever had */
+#define ENGI_VOX ENGI_VOICE      /* (MONO2K's VOX-6 was 5 in 1.3.5 and 16 in 1.3.4, which is USER_GENERAL to the browser (16..18, 20:
+                                  * preset namespaces, never engines): eng_stored reads 16 as VOICE; those sounds play as VOICE now) */
 static inline uint32_t eng_stored(uint32_t e);   /* a stored engine number as this firmware reads it */
 #define NENGINES 32               /* append engines without reusing preset namespaces */
 #define USER_NATIVE_FM 17u
@@ -116,11 +120,11 @@ static inline uint32_t eng_stored(uint32_t e);   /* a stored engine number as th
 #define MELODEE_CZ (!MELODEE_FELUCCA_ENGINES)    /* CZ-1 (engine 15): its stored tracks keep the number and play silent */
 #define MELODEE_SID (!MELODEE_FELUCCA_ENGINES)   /* SID (engine 3, LOFI's again) */
 #if MELODEE_FELUCCA_ENGINES && MELODEE_M2K_ENGINES
-#define NENG_SHOWN (13u + MELODEE_SLICE + (uint32_t)(MELODEE_WHEEL || MELODEE_LEGACY_EXTRAS))
-                                                /* SAW ENS WAV NOISE FMTONE DUALVCO ANALOG4 VOX LOFI [WHEEL] PHYS DRUM MIDI */
+#define NENG_SHOWN (7u + MELODEE_GOLANA + MELODEE_SLICE + (uint32_t)(MELODEE_WHEEL || MELODEE_LEGACY_EXTRAS))
+                                                /* GOLANA FMTONE ENS WAV LOFI VOICE [WHEEL] DRUM MIDI */
 #elif MELODEE_FELUCCA_ENGINES
-#define NENG_SHOWN (9u + MELODEE_SLICE + (uint32_t)(MELODEE_WHEEL || MELODEE_LEGACY_EXTRAS) + (uint32_t)MELODEE_LEGACY_EXTRAS)
-                                                /* PROPHET FM6 PHASE LOFI VOICE TRIO [WHEEL] PHYS [NOISE] DRUM MIDI */
+#define NENG_SHOWN (8u + MELODEE_SLICE + (uint32_t)(MELODEE_WHEEL || MELODEE_LEGACY_EXTRAS))
+                                                /* PROPHET FM6 PHASE LOFI VOICE TRIO [WHEEL] DRUM MIDI */
 #else
 #define NENG_SHOWN (6u + MELODEE_SLICE + (MELODEE_LEGACY_EXTRAS ? 6u : (uint32_t)MELODEE_WHEEL))   /* the engines one can pick: PRESETS, the EDIT
                                                 * layer, the editor, in the display order of engines.c ENGINE_ORDER */
@@ -311,6 +315,13 @@ static int param_master_fx(uint32_t id){return id>=G_MFXTYPE && id<=G_MFX3CHAR;}
 #define P_FDIST P_RESERVED36     /* MODE M2K's DIST less 64 (1.3.6; zero in every older store: MONO2K's neutral 64) */
 /* the voice's DRIVE (1.3.4, ENV > DRIVE; voice.c, dsp.c voice_drive): after the engine (and its FILTER), before the amp
  * envelope, each voice its own, in three of the reserved four (zero in every older store: no drive) */
+/* ENV 2 (ENV > ENV 2): the second envelope, for the filter and the shape (ENV DEST's FLT and SHP); the first (ENV) keeps
+ * the amplitude and PIT. It lives in operator slots FMTONE leaves unused (no new parameter: P_COUNT stays, every stored
+ * sound and project keeps its layout). All four at 0 (every older sound, the default): ENV 2 follows ENV, as before. */
+#define P_ATK2 P_FM3_SUS
+#define P_DEC2 P_FM3_LEVEL
+#define P_SUS2 P_FM4_SUS
+#define P_REL2 P_FM4_REL
 #define P_DRIVE P_RESERVED45
 #define P_DSHAPE P_RESERVED46
 #define P_DVEL P_RESERVED47
@@ -360,6 +371,8 @@ typedef struct {
     uint8_t stage;               /* env: 0 off, 1 attack, 2 decay/sustain, 3 release */
     int32_t env;                 /* Q24 */
     int32_t env_out;             /* last control-rate amplitude, Q15 */
+    int32_t env2;                /* ENV 2 (filter and shape), Q24: voice.c env2_tick follows the amp envelope's gate */
+    uint8_t stage2, pstage;      /* ENV 2's stage (as stage), and the amp envelope's stage it last saw */
     int32_t pitch16, pitch_cur;  /* 1/16 semitone, with glide */
     int32_t gstep;               /* glide TIME mode: 1/16 st per control tick, 0 = RATE mode */
     int32_t fine;                /* unison detune: phase increment * (1 + fine / 4096) */
@@ -607,6 +620,7 @@ typedef struct track {
     uint8_t m_vel, m_key, m_vi;  /* the latest note-on: velocity, note, voice index (per-block destinations) */
     int16_t m_rnd;               /* .. its RAND */
     int32_t m_env;               /* the amp envelope of voice m_vi, last block (Q15) */
+    int32_t m_env2;              /* its ENV 2 (Q15) */
 } track_t;
 
 typedef struct {
@@ -710,3 +724,4 @@ static inline void reset_intended(void)         /* a reset on purpose (UBOOT, an
 
 /* GLO solo belongs to the mixer, independently of quick-layer effects. */
 static volatile uint8_t track_solo;
+static int16_t drum_lane_ms[NTRK][8];         /* a drum lane's live state, per track: 0 ON, 1 MUTE, 2 SOLO (LANES page; never stored) */

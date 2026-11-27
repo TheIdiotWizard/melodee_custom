@@ -135,14 +135,12 @@ static uint32_t voice_units(const track_t *t)
     /* GLO > WEIGHTS: the player's points per voice replace the built-in rule; AUTO (0) keeps it. */
 #if MELODEE_M2K_ENGINES                                /* (params.c weight_kind's order) */
     uint32_t en = t->engine;
-    /* (the weights' slots, 1.2.6: FMT FMTONE where FM+ was, DUAL DUALVCO VOICE's, A4 ANALOG4 TRIO's; WAV+ WAV and,
-     * since 1.2.8, NOISE in NOIS's place) */
-    int k = en == ENGI_SAW || en == ENGI_PULS ? 0 : en == ENGI_SAW + 1u ? 1 : en == ENGI_FMTONE ? 2 : en == ENGI_WAV || en == 11u ? 3 :
-            e == &ENG_DRUM ? 4 : e == &ENG_LOFI ? 5 : en == ENGI_DUAL ? 6 : en == ENGI_ANA4 ? 7 : e == &ENG_WHEEL ? 8 :
-            e == &ENG_PHYS ? 9 : -1;
+    /* (the weights' slots: GOL GOLANA where SAW was, DUAL's is VOICE; A4 and PHYS: gone) */
+    int k = en == ENGI_GOLANA ? 0 : en == ENGI_SAW + 1u ? 1 : en == ENGI_FMTONE ? 2 : en == ENGI_WAV ? 3 :
+            e == &ENG_DRUM ? 4 : e == &ENG_LOFI ? 5 : en == ENGI_VOICE ? 6 : e == &ENG_WHEEL ? 8 : -1;
 #elif MELODEE_FELUCCA_ENGINES                          /* (params.c weight_kind's order) */
     int k = e == &ENG_P5_TEST ? 0 : e == &ENG_FM6 ? 1 : e == &ENG_DRUM ? 2 : e == &ENG_FPHASE ? 3 : e == &ENG_LOFI ? 4 :
-            e == &ENG_FORMANT ? 5 : e == &ENG_TRIO ? 6 : e == &ENG_WHEEL ? 7 : e == &ENG_PHYS ? 8 : -1;
+            e == &ENG_FORMANT ? 5 : e == &ENG_TRIO ? 6 : e == &ENG_WHEEL ? 7 : -1;
 #else
     int k = e == &ENG_P5_TEST ? 0 : (MELODEE_CZ&&e==&ENG_CZ) ? 1 : e == &ENG_FM6 ? 2 : (MELODEE_SID&&e==&ENG_SID) ? 3 : e == &ENG_DRUM ? 4 : -1;
 #endif
@@ -410,6 +408,8 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     if (!sounding) {
         v->env = 0;
         v->env_out = 0;
+        v->env2 = 0;                                    /* (ENV 2: a new note's attack starts from 0, voice.c env2_tick) */
+        v->stage2 = v->pstage = 0;
         v->side = t->sp_alt; t->sp_alt ^= 1u;
     }                                                   /* sounding: the attack starts from the current level */
     if (!eng_state_prepare(t)) { v->active = v->gate = 0; return; }
@@ -718,6 +718,54 @@ static int32_t env_tick(track_t *t, voice_t *v)
     return v->env >> 9;
 }
 
+/* ENV 2, one control tick: the filter's and the shape's envelope. It starts and releases with the amplitude envelope
+ * (ENV, its stage: a new attack, the release) and has its own ATK DEC SUS REL (ENV > ENV 2); the voice ends with ENV.
+ * Q15; all four at 0: ENV 2 is ENV (amp), as every sound before it had it. */
+static int32_t env2_tick(const track_t *t, voice_t *v, int32_t amp_env)
+{
+    const int16_t *p = t->p;
+    if (!(p[P_ATK2] | p[P_DEC2] | p[P_SUS2] | p[P_REL2])) {       /* linked */
+        v->env2 = v->env;
+        v->stage2 = v->stage;
+        v->pstage = v->stage;
+        return amp_env;
+    }
+    if (v->stage != v->pstage) {                       /* the amplitude envelope moved on: attack again, or release */
+        if (v->stage == 1u)
+            v->stage2 = 1;
+        else if (v->stage == 3u && v->stage2 && v->stage2 < 3u)
+            v->stage2 = 3;
+        else if (v->stage == 2u && !v->stage2)
+            v->stage2 = 2;
+        else if (v->stage == 0u || v->stage == 4u)
+            v->stage2 = 0;
+        v->pstage = v->stage;
+    }
+    switch (v->stage2) {
+    case 1:
+        v->env2 += (int32_t)ENV_LIN[p[P_ATK2] & 127];
+        if (v->env2 >= (1 << 24)) {
+            v->env2 = 1 << 24;
+            v->stage2 = 2;
+        }
+        break;
+    case 2:
+        v->env2 += mulq16(((int32_t)p[P_SUS2] << 17) - v->env2, ENV_EXP[p[P_DEC2] & 127]);
+        break;
+    case 3:
+        v->env2 -= mulq16(v->env2, ENV_EXP[p[P_REL2] & 127]);
+        if (v->env2 < (1 << 12)) {
+            v->env2 = 0;
+            v->stage2 = 0;
+        }
+        break;
+    default:
+        v->env2 = 0;
+        break;
+    }
+    return v->env2 >> 9;
+}
+
 /* SPREAD (#148, mix.c mix_spread): while spread_on (mix_part sets it for the part it renders), track_render renders the
  * voices of side 0 into spread_buf and the others into out, then adds spread_buf to out: out is every voice, as always
  * (the engines add into either the same way), spread_buf the left ones. A cost per block, none per voice */
@@ -839,7 +887,7 @@ static __attribute__((noinline)) uint32_t track_render_audio(track_t *t, int32_t
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &t->v[i];
         vmod_t m;
-        int32_t env, pitch;
+        int32_t env, env2, pitch;
         if (!v->active)
             continue;
         {
@@ -861,8 +909,9 @@ static __attribute__((noinline)) uint32_t track_render_audio(track_t *t, int32_t
             if (e->amp)                                 /* the engine's own amplitude curve */
                 env = e->amp(t, v, env);
             m.envq15 = e->ownenv ? 0 : env;
+            env2 = e->ownenv ? 0 : env2_tick(t, v, env);              /* ENV 2: FLT and SHP */
             if ((MELODEE_SID&&e==&ENG_SID))                          /* the chip's envelope counter (ENV3): ENV DEST, the matrix */
-                m.envq15 = sid_env_q15(t, v);
+                env2 = m.envq15 = sid_env_q15(t, v);
             m.amp1 = e->ownenv ? env : mulq15(env, v->vel * 258);
             if (p[P_LD_AMP])
                 m.amp1 = mulq15(m.amp1, 32767 - mulq15(p[P_LPOL] ? lfo : (lfo + 32768) >> 1, p[P_LD_AMP] * 258));
@@ -887,10 +936,10 @@ static __attribute__((noinline)) uint32_t track_render_audio(track_t *t, int32_t
         m.fine = v->fine + v->scale_fine + tune_fine + bend_fine;
         if (m.fine)             /* residual below 1/16 semitone */
             m.inc += (uint32_t)((int32_t)(m.inc >> 12) * m.fine);
-        m.cutoff = ((lfo * p[P_LD_FLT]) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7);
+        m.cutoff = ((lfo * p[P_LD_FLT]) >> 7) + ((env2 * p[P_ED_FLT]) >> 7);
         if (v->vel > 110)                               /* accent opens the filter with the env */
-            m.cutoff += (m.envq15 * 24) >> 7;
-        m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
+            m.cutoff += (env2 * 24) >> 7;
+        m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((env2 * p[P_ED_SHP]) >> 7);
         if ((MELODEE_LEGACY_EXTRAS && !MELODEE_FELUCCA_ENGINES && e == ENGINES[2]) || (MELODEE_CZ && e == &ENG_CZ))   /* native DCA remains the matrix's ENV source */
             m.envq15 = phase_env_source(t, v);
         if(e==&ENG_P5_TEST)m.envq15=p5_env_source(t,v);

@@ -112,9 +112,6 @@ static void controls(void)
     uint32_t expected = tuned_pitch_inc(70 * 16);
     expected += (uint32_t)((int32_t)(expected >> 12) * 3);
     verify("Matrix pitch modulation retains A4 tuning and the fine offset", m.inc == expected);
-    t->p[P_E1] = 127; uint32_t f[PX_NSYMP]; phys_symp_pitches(t, &m, f);
-    uint32_t tuned = f[0]; tuning_a4 = 440; phys_symp_pitches(t, &m, f);
-    verify("PHYS sympathetic root strings follow the concert reference", near_ratio(tuned, f[0], 432));
     tuning_a4 = 440;
 }
 

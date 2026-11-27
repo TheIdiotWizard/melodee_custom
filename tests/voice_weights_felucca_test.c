@@ -7,8 +7,8 @@
 #define UI_TEST_NO_MAIN 1
 #include "ui_test.c"
 
-static const uint8_t kinds[VOICE_KINDS] = {ENGI_SAW, ENGI_SAW + 1u, ENGI_FMTONE, ENGI_WAV, ENGI_DRUM, 3u, ENGI_DUAL, ENGI_ANA4, 7u, 9u};
-static const char *const names[VOICE_KINDS] = {"SAW", "ENS", "FMT", "WAV+", "DRUM", "LOFI", "DUAL", "A4", "WHEEL", "PHYS"};
+static const uint8_t kinds[VOICE_KINDS] = {ENGI_GOLANA, ENGI_SAW + 1u, ENGI_FMTONE, ENGI_WAV, ENGI_DRUM, 3u, ENGI_VOICE, 0xFFu, 7u, 0xFFu};   /* (slots 7 and 9: no engine) */
+static const char *const names[VOICE_KINDS] = {"GOL", "ENS", "FMT", "WAV+", "DRUM", "LOFI", "VOICE", "-", "WHEEL", "-"};
 static const char *value(const char *title, uint32_t k, int16_t **vp, const char **label)
 {
     static char v[12]; const char *u;
@@ -25,6 +25,7 @@ int main(void)
     _Static_assert(VOICE_KINDS == 10u, "the shipping engines' weights");
     ui_power_on(); memset(settings_vpoints, 0, sizeof settings_vpoints);
     for (uint32_t k = 0; k < VOICE_KINDS; k++) {
+        if (kinds[k] == 0xFFu) continue;
         set_engine_of(&trk[0], kinds[k]); trk[0].engine = trk[0].eng_req;
         uint32_t autov = voice_units(&trk[0]);
         settings_vpoints[k] = 7;
@@ -34,25 +35,23 @@ int main(void)
         settings_vpoints[(k + 1u) % VOICE_KINDS] = 0;
     }
     set_engine_of(&trk[0], ENGI_SAW + 1u); trk[0].engine = trk[0].eng_req; ok &= voice_units(&trk[0]) == 3u;   /* ENS AUTO */
-    set_engine_of(&trk[0], 11u); trk[0].engine = trk[0].eng_req;   /* WAV+: WAV and NOISE (NOIS's, 1.2.8) */
-    settings_vpoints[3] = 6; ok &= voice_units(&trk[0]) == 6u; settings_vpoints[3] = 0;
-    bad += check("each of the ten weights reaches its own engine's voices only (WAV+: WAV NOIS); AUTO keeps the built-in rule", ok);
+    bad += check("each of the ten weights reaches its own engine's voices only (WAV+: WAV); AUTO keeps the built-in rule", ok);
 
     int16_t *vp; const char *label;
     static const struct { const char *page; uint8_t col, kind; } at[VOICE_KINDS] = {
         {"WEIGHTS", 0, 0}, {"WEIGHTS", 1, 1}, {"WEIGHTS", 2, 2}, {"WEIGHTS", 3, 3},
-        {"WEIGHTS 2", 0, 4}, {"WEIGHTS 2", 1, 5}, {"WEIGHTS 2", 2, 6}, {"WEIGHTS 2", 3, 7}, {"WEIGHTS 3", 0, 8}, {"WEIGHTS 3", 1, 9}};
+        {"WEIGHTS 2", 0, 4}, {"WEIGHTS 2", 1, 5}, {"WEIGHTS 2", 2, 6}, {"WEIGHTS 2", 3, 7}, {"WEIGHTS 3", 0, 8}, {"WEIGHTS 3", 1, 9}};   /* (7, 9: blank) */
     ok = 1;
     for (uint32_t k = 0; k < VOICE_KINDS; k++)
-        ok &= str_eq(value(at[k].page, at[k].col, &vp, &label), "AUTO") && str_eq(label, names[at[k].kind]) &&
+        if (kinds[k] != 0xFFu) ok &= str_eq(value(at[k].page, at[k].col, &vp, &label), "AUTO") && str_eq(label, names[at[k].kind]) &&
               vp == &settings_vpoints[at[k].kind];
     value("WEIGHTS 3", 2, &vp, &label); ok &= str_eq(label, "BUDGET") && vp == &settings_budget;
     ok &= str_eq(value("WEIGHTS 3", 3, &vp, &label), "OFF") && str_eq(label, "GUARD") && vp == &settings_safety;
-    value("WEIGHTS 2", 2, &vp, &label); turn(EN_K3, 2); ok &= settings_vpoints[6] == 2;   /* DUAL */
+    value("WEIGHTS 2", 2, &vp, &label); turn(EN_K3, 2); ok &= settings_vpoints[6] == 2;   /* VOICE */
     for (uint32_t i = 0; i < NPAGES; i++)
         for (uint32_t c = 0; c < 4; c++) if (str_eq(PAGES[i].title, "WEIGHTS") || str_eq(PAGES[i].title, "WEIGHTS 2"))
             ok &= PAGES[i].id[c] == 0xFF || global_reserved(PAGES[i].id[c]) || PAGES[i].id[c] == G_BUDGET;
-    bad += check("WEIGHTS: SAW ENS FMT WAV+; 2: DRUM LOFI DUAL A4; 3: WHEEL PHYS BUDGET GUARD; on reserved ids", ok);
+    bad += check("WEIGHTS: GOL ENS FMT WAV+; 2: DRUM LOFI VOICE; 3: WHEEL BUDGET GUARD; on reserved ids", ok);
 
     persist_t p; memset(&p, 0, sizeof p);
     static const int16_t custom[VOICE_KINDS] = {3, 0, 1, 15, 2, 9, 4, 6, 12, 7};

@@ -53,6 +53,7 @@ static int32_t fx_step(const param_desc_t *d, int32_t from, int32_t steps)
     return to == r || !steps ? from : FX_ORDER[to];
 }
 static const char *const N_ONOFF[] = {"OFF", "ON"};
+static const char *const N_LANEMS[] = {"ON", "MUTE", "SOLO"};
 static const char *const N_VPOINTS[] = {"AUTO", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                         "14", "15"};
 static const char *const N_QUANT[] = {"OFF", "SNAP", "WHITE", "ALL", "MPC"};   /* Q_OFF .. Q_MPC (seq.c kb_map, midi_map) */
@@ -120,18 +121,30 @@ static int16_t settings_safety;
 static int16_t boot_cell;
 /* modulation matrix (mod.c): sources, destinations (E1..E8 = P_E0..P_E7: shown with the engine's labels) */
 static const char *const N_FMODE[] = {"OFF", "LP", "BP", "HP", "NOT", "M2K"};   /* the FILTER page's MODE (M2K: MONO2K's chain, 1.3.6) */
-static const char *const N_MSRC[] = {"OFF", "LFO", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "S&H", "SLEW"};
+static const char *const N_MSRC[] = {"OFF", "LFO", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "S&H", "SLEW", "ENV2"};
 static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "", "", "", "", "RATE",
                                      "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "DEPTH"};
 #define ENGNAME_F(n) (MELODEE_LEGACY_EXTRAS || MELODEE_FELUCCA_ENGINES ? n : "-")   /* Felucca's restored engines */
 #define ENGNAME_R(n) (MELODEE_M2K_ENGINES ? "-" : n)   /* PROPHET, FM6, PHASE (1.2.0), VOICE, TRIO, PAR, DYN (1.2.6): retired */
-static const char *const N_ENGNAME[] = {"-", "-", ENGNAME_R(ENGNAME_F("PHASE")), MELODEE_SID ? "SID" : "LOFI", "-", MELODEE_M2K_ENGINES ? "VOX" : ENGNAME_F("VOICE"), ENGNAME_R(ENGNAME_F("TRIO")), MELODEE_LEGACY_EXTRAS || MELODEE_WHEEL ? "WHEEL" : "-", "-", ENGNAME_F("PHYS"),
-                                             "DRM", MELODEE_LEGACY_EXTRAS || MELODEE_M2K_ENGINES ? "NOISE" : "-", ENGNAME_R("FM6"), MELODEE_SLICE ? "SLICE" : "-", "-", MELODEE_CZ ? "CZ-1" : "-", "-", "-", "-", ENGNAME_R("PROPHET"), "-", "MIDI Track",
-                                             "SAW", "ENS", "PULS", "-", "-", "WAV", "-", "FMTONE", "DUALVCO", "ANALOG4"};
+static const char *const N_ENGNAME[] = {"-", "-", ENGNAME_R(ENGNAME_F("PHASE")), MELODEE_SID ? "SID" : "LOFI", "-", ENGNAME_F("VOICE"), ENGNAME_R(ENGNAME_F("TRIO")), MELODEE_LEGACY_EXTRAS || MELODEE_WHEEL ? "WHEEL" : "-", "-", "-",
+                                             "DRM", "-", ENGNAME_R("FM6"), MELODEE_SLICE ? "SLICE" : "-", MELODEE_GOLANA ? "GOLANA" : "-", MELODEE_CZ ? "CZ-1" : "-", "-", "-", "-", ENGNAME_R("PROPHET"), "-", "MIDI Track",
+                                             "-", "ENS", "-", "-", "-", "WAV", "-", "FMTONE", "-", "-"};
 _Static_assert(NELEM(N_ENGNAME) == NENGINES, "an engine name each");
 
 #define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0, 0}
 #define PE(l, n, df) {l, F_ENUM, 0, (int16_t)(sizeof(n) / sizeof(n[0]) - 1), df, n, 0}
+
+/* ENV 2's four (ENV > ENV 2, core.h P_ATK2..P_REL2: operator slots FMTONE leaves unused), the same for every engine; all
+ * four 0 (the default, every older sound): it follows ENV (voice.c env2_tick) */
+static const param_desc_t ENV2_TD[4] = {PD("ATK", F_TIME, 0, 127, 0), PD("DEC", F_TIME, 0, 127, 0), PD("SUS", F_PCT, 0, 127, 0),
+                                        PD("REL", F_TIME, 0, 127, 0)};
+#if !MELODEE_GOLANA
+static const param_desc_t *gol_tdesc(uint32_t e, uint32_t id) { (void)e; (void)id; return 0; }
+#endif
+static const param_desc_t *env2_desc(uint32_t id)
+{
+    return id == P_ATK2 ? &ENV2_TD[0] : id == P_DEC2 ? &ENV2_TD[1] : id == P_SUS2 ? &ENV2_TD[2] : id == P_REL2 ? &ENV2_TD[3] : 0;
+}
 
 /* FM6's pages (an FM6 track only): the selected track's patch (fm6_patch), its operator switches and the FM6 function
  * settings, in the DX7's ranges. The operator pages show operator fm6_opsel (the PRESETS knob picks it); the STORE
@@ -414,7 +427,11 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
     }
     if (t->eng_req == 2u && id >= P_FM1_ATK && id <= P_FM4_LEVEL)
         return &CZ_ED[id - P_FM1_ATK];
-    if (mt_tdesc(t->eng_req, id))                     /* FMTONE's and ANALOG4's own (eng_mt.c) */
+    if (env2_desc(id))                                /* ENV 2 (every engine) */
+        return env2_desc(id);
+    if (gol_tdesc(t->eng_req, id))                    /* GOLANA's own (eng_golana.c) */
+        return gol_tdesc(t->eng_req, id);
+    if (mt_tdesc(t->eng_req, id))                     /* FMTONE's own (eng_mt.c) */
         return mt_tdesc(t->eng_req, id);
     if (id == P_MPCDEG) {                             /* a degree of the track's scale */
         static param_desc_t degree;
@@ -436,6 +453,10 @@ static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 {
     if (e == 2u && id >= P_FM1_ATK && id <= P_FM4_LEVEL)
         return &CZ_ED[id - P_FM1_ATK];
+    if (env2_desc(id))
+        return env2_desc(id);
+    if (gol_tdesc(e, id))
+        return gol_tdesc(e, id);
     if (mt_tdesc(e, id))
         return mt_tdesc(e, id);
     return id >= P_E0 ? &ENGINES[e]->edit[id - P_E0] : &TP[id];
@@ -623,7 +644,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_FX, FAM_COUNT };
 enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK,   /* SC_TRK: the TRACKS page (ui_input.c tracks_edit) */
-       SC_FM6, SC_FMOP, SC_CZ, SC_CZ1, SC_P5, SC_P5STORE, SC_DRUM, SC_DRUMHIT };                         /* FM6: its patch, functions; operator fm6_opsel;
+       SC_FM6, SC_FMOP, SC_CZ, SC_CZ1, SC_P5, SC_P5STORE, SC_DRUM, SC_DRUMHIT, SC_LANEMS };                         /* FM6: its patch, functions; operator fm6_opsel;
                                                                   * CZ1: a native CZ-1 tone (cz_edit.h) */
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
        GR_MOD, GR_PATS, GR_SONG, GR_MOTION, GR_CHORD, GR_SLICES,
@@ -659,7 +680,8 @@ static const page_t PAGES[] = {
     {"SEND FX 1", FAM_FX, SC_GLOBAL, GR_NONE, {G_MFXMIX, G_MFXRATE, G_MFXCHAR, G_MFXTONE}},
     {"SEND FX 2", FAM_FX, SC_GLOBAL, GR_NONE, {G_MFX2MIX, G_MFX2RATE, G_MFX2CHAR, G_MFX2TONE}},
     {"SEND FX 3", FAM_FX, SC_GLOBAL, GR_NONE, {G_MFX3MIX, G_MFX3RATE, G_MFX3CHAR, G_MFX3TONE}},
-    {"ENV", FAM_ENV, SC_TRACK, GR_ADSR, {P_ATK, P_DEC, P_SUS, P_REL}},
+    {"ENV", FAM_ENV, SC_TRACK, GR_ADSR, {P_ATK, P_DEC, P_SUS, P_REL}},   /* AMP and PIT */
+    {"ENV 2", FAM_ENV, SC_TRACK, GR_ADSR, {P_ATK2, P_DEC2, P_SUS2, P_REL2}},   /* FLT and SHP; all 0: as ENV (voice.c env2_tick) */
     {"ENV DEST", FAM_ENV, SC_TRACK, GR_NONE, {P_ED_FLT, P_ED_PIT, P_ED_SHP, 0xFF}},   /* the former fourth slot: SEQ > TEMPO's QNT */
     {"DRIVE", FAM_ENV, SC_TRACK, GR_NONE, {P_DRIVE, P_DSHAPE, P_DVEL, 0xFF}},   /* 1.3.4: each voice's, before its amp */
     {"LFO", FAM_LFO, SC_TRACK, GR_LFO, {P_LRATE, P_LWAVE, P_LPHASE, P_LFADE}},
@@ -680,16 +702,14 @@ static const page_t PAGES[] = {
 #else
     {"FILTER", FAM_EDIT, SC_TRACK, GR_NONE, {P_FMODE, P_FCUT, P_FRES, P_ED_FLT}},   /* its engines (page_visible) */
 #endif
-    /* Mini-Tone's engines' own (eng_mt.c: their operator slots) */
+    /* Mini-Tone's FMTONE's own (eng_mt.c: its operator slots) */
+    /* GOLANA's own (eng_golana.c: its operator slots) */
+    {"MIXER", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_REL}, ENGI_GOLANA},
+    {"SUB/DRIFT", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM2_ATK, P_FM2_DEC, P_FM2_SUS, 0xFF}, ENGI_GOLANA},
     {"A ENV", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_LEVEL}, ENGI_FMTONE},
     {"B ENV", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM2_ATK, P_FM2_DEC, P_FM2_SUS, P_FM2_LEVEL}, ENGI_FMTONE},
     {"DEL TRK", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_REL, P_FM2_REL, P_FM3_ATK, P_FM3_DEC}, ENGI_FMTONE},
     {"FINE", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM3_REL, P_FM4_ATK, P_FM4_DEC, 0xFF}, ENGI_FMTONE},
-    {"MIX", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_LEVEL, P_FM2_LEVEL, P_FM3_ATK, P_FM3_DEC}, ENGI_ANA4},
-    {"F1 ENV", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_REL}, ENGI_ANA4},
-    {"F1 MOD", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM3_SUS, P_FM4_ATK, 0xFF, 0xFF}, ENGI_ANA4},
-    {"FLT 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM4_DEC, P_FM4_LEVEL, P_FM4_REL, P_FM4_SUS}, ENGI_ANA4},
-    {"ENV 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM2_ATK, P_FM2_DEC, P_FM2_SUS, P_FM2_REL}, ENGI_ANA4},
 #endif
     {"DRUM LANE",FAM_EDIT,SC_DRUM,GR_NONE,{0,10,11,12}},      /* DRM: LANE MODEL TUNE DECAY (ui_draw.c, ui_input.c) */
     {"DRUM LANE 2",FAM_EDIT,SC_DRUM,GR_NONE,{0,13,14,15}},    /* .. the model's next knobs (11 + j: stored knob j) */
@@ -753,15 +773,17 @@ static const page_t PAGES[] = {
     {"OP LEVEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_LEVEL, P_FM2_LEVEL, P_FM3_LEVEL, P_FM4_LEVEL}},
     {"LANES", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN0, P_LN1, P_LN2, P_LN3}},
     {"LANES 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_LN4, P_LN5, P_LN6, P_LN7}},
+    {"LANE M/S", FAM_EDIT, SC_LANEMS, GR_NONE, {0, 1, 2, 3}},          /* each lane ON / MUTE / SOLO, live (drum_lane_ms) */
+    {"LANE M/S 2", FAM_EDIT, SC_LANEMS, GR_NONE, {4, 5, 6, 7}},
     {"VOICE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, P_GLIDE, P_GLMODE, P_PRIO}},
     {"VOICE 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_ALLOC, P_DETUNE, P_PAN, P_MUTE}},
     {"VOICE 3", FAM_EDIT, SC_TRACK, GR_NONE, {P_SPRD, 0xFF, 0xFF, 0xFF}},
     {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_NONE, {G_A4, G_BUDGET, G_CLOCK, G_TUNE}}, /* device reference/budget; CLK/TUNE kept */
     {"SYSTEM", FAM_GLO, SC_GLOBAL, GR_NONE, {G_MIDI, G_DRUMCH, G_ROUTE, G_INFO}},
 #if MELODEE_M2K_ENGINES
-    {"WEIGHTS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_WSAW, G_WENS, G_WFMT, G_WWAV}},     /* budget points per voice */
-    {"WEIGHTS 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_WDRUM, G_WLOFI, G_WDUAL, G_WA4}},
-    {"WEIGHTS 3", FAM_GLO, SC_GLOBAL, GR_NONE, {G_WWHEEL, G_WPHYS, G_BUDGET, G_SAFETY}},   /* SAFETY: overload voice cuts */
+    {"WEIGHTS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_WSAW, G_WENS, G_WFMT, G_WWAV}},   /* (G_WSAW: GOLANA's) */     /* budget points per voice */
+    {"WEIGHTS 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_WDRUM, G_WLOFI, G_WDUAL, 0xFF}},   /* (G_WDUAL: VOICE's) */
+    {"WEIGHTS 3", FAM_GLO, SC_GLOBAL, GR_NONE, {G_WWHEEL, 0xFF, G_BUDGET, G_SAFETY}},   /* SAFETY: overload voice cuts */
 #elif MELODEE_FELUCCA_ENGINES
     {"WEIGHTS", FAM_GLO, SC_GLOBAL, GR_NONE, {G_WP5, G_WFM6, G_WDRUM, G_WPHASE}},   /* budget points per voice */
     {"WEIGHTS 2", FAM_GLO, SC_GLOBAL, GR_NONE, {G_WLOFI, G_WVOICE, G_WTRIO, G_WWHEEL}},
@@ -924,6 +946,12 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     }
     if (pg->scope == SC_FM6 || pg->scope == SC_FMOP)
         return fm6_page_desc(pg, slot, valp);
+    if (pg->scope == SC_LANEMS) {                        /* a lane's live ON / MUTE / SOLO */
+        static const param_desc_t L[8] = {PE("KICK", N_LANEMS, 0), PE("SNARE", N_LANEMS, 0), PE("CLAP", N_LANEMS, 0),
+            PE("HATCL", N_LANEMS, 0), PE("HATOP", N_LANEMS, 0), PE("TOM", N_LANEMS, 0), PE("RIM", N_LANEMS, 0), PE("BELL", N_LANEMS, 0)};
+        *valp = &drum_lane_ms[song.sel % NTRK][id & 7u];
+        return &L[id & 7u];
+    }
     if(pg->scope==SC_DRUM || pg->scope==SC_DRUMHIT){*valp=0;return 0;}
     if (pg->graph == GR_FXRACK)
         return fx_rack_desc(pg, slot, valp);
@@ -941,9 +969,9 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
     }
     if (pg->scope == SC_GLOBAL && (weight_kind(id) >= 0 || id == G_SAFETY)) {   /* GLO > WEIGHTS: the device's settings */
 #if MELODEE_M2K_ENGINES
-        static const param_desc_t weights[] = {PE("SAW", N_VPOINTS, 0), PE("ENS", N_VPOINTS, 0), PE("FMT", N_VPOINTS, 0),
-            PE("WAV+", N_VPOINTS, 0), PE("DRUM", N_VPOINTS, 0), PE("LOFI", N_VPOINTS, 0), PE("DUAL", N_VPOINTS, 0),
-            PE("A4", N_VPOINTS, 0), PE("WHEEL", N_VPOINTS, 0), PE("PHYS", N_VPOINTS, 0)};
+        static const param_desc_t weights[] = {PE("GOL", N_VPOINTS, 0), PE("ENS", N_VPOINTS, 0), PE("FMT", N_VPOINTS, 0),
+            PE("WAV+", N_VPOINTS, 0), PE("DRUM", N_VPOINTS, 0), PE("LOFI", N_VPOINTS, 0), PE("VOICE", N_VPOINTS, 0),
+            PE("-", N_VPOINTS, 0), PE("WHEEL", N_VPOINTS, 0), PE("-", N_VPOINTS, 0)};   /* (slots 7 and 9: ANALOG4 and PHYS, gone) */
 #elif MELODEE_FELUCCA_ENGINES
         static const param_desc_t weights[] = {PE("P5", N_VPOINTS, 0), PE("FM6", N_VPOINTS, 0), PE("DRUM", N_VPOINTS, 0),
             PE("PHASE", N_VPOINTS, 0), PE("LOFI", N_VPOINTS, 0), PE("VOICE", N_VPOINTS, 0), PE("TRIO", N_VPOINTS, 0),

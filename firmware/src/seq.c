@@ -1136,7 +1136,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         if ((s->hit >> i) & 1u) {
             nn[m] = DRUM_LANE_NOTE[i];
             vv[m] = (uint8_t)((s->acc >> i) & 1u ? 127u : vel);
-            sk |= ((skip >> (8u + i)) & 1u) << m;
+            sk |= (((skip >> (8u + i)) & 1u) | !drum_lane_audible((uint32_t)(t - trk), i)) << m;   /* (a muted lane: skipped) */
             m++;
         }
     t->slide_glide = (uint8_t)slide_in;

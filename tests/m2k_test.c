@@ -73,7 +73,7 @@ static double band(const int32_t *y, uint32_t n, double f0)
 /* SAW SUPERSAW, one note held, its FILTER mode / cut / res; n samples of the voice */
 static void saw_render(int mode, int cut, int res, int fenv, int32_t *y, uint32_t n)
 {
-    setup(ENGI_SAW, 0);
+    setup(ENGI_GOLANA, 0);
     trk[0].p[P_FMODE] = (int16_t)mode; trk[0].p[P_FCUT] = (int16_t)cut; trk[0].p[P_FRES] = (int16_t)res;
     trk[0].p[P_ED_FLT] = (int16_t)fenv; trk[0].p[P_ATK] = 0; trk[0].p[P_SUS] = 127; trk[0].p[P_E3] = 0;   /* (no drift) */
     trk_note_on(&trk[0], 48, 110);
@@ -88,7 +88,7 @@ static void saw_render(int mode, int cut, int res, int fenv, int32_t *y, uint32_
 /* one of Mini-Tone's engines, its preset 0, one note held, its FILTER mode / cut; n samples of the voice */
 static void mt_render(uint32_t e, int mode, int cut, int32_t *y, uint32_t n)
 {
-    setup(e, e == ENGI_DUAL ? 2u : 0u);          /* (DUALVCO: DUAL LEAD, a sustained bright sound; 808 KICK until 1.3.5) */
+    setup(e, 0u);
     trk[0].p[P_FMODE] = (int16_t)mode; trk[0].p[P_FCUT] = (int16_t)cut; trk[0].p[P_FRES] = 0;
     trk[0].p[P_ED_FLT] = 0; trk[0].p[P_ATK] = 0; trk[0].p[P_SUS] = 127;
     trk_note_on(&trk[0], 48, 110);
@@ -102,10 +102,10 @@ static void mt_render(uint32_t e, int mode, int cut, int32_t *y, uint32_t n)
 
 int main(void)
 {
-    static const char *const NAME[8] = {"SAW", "ENS", "WAV", "NOISE", "FMTONE", "DUALVCO", "ANALOG4", "PULS"};
-    static const uint8_t ENG7[8] = {ENGI_SAW, ENGI_SAW + 1u, ENGI_WAV, 11u, ENGI_FMTONE, ENGI_DUAL, ENGI_ANA4, ENGI_PULS};
+    static const char *const NAME[4] = {"GOLANA", "ENS", "WAV", "FMTONE"};
+    static const uint8_t ENG7[4] = {ENGI_GOLANA, ENGI_SAW + 1u, ENGI_WAV, ENGI_FMTONE};
     int ok = 1;
-    for (uint32_t k = 0; k < 8u; k++) {
+    for (uint32_t k = 0; k < 4u; k++) {
         const engine_t *e = ENGINES[ENG7[k]];
         ok &= e->npresets > 0 && !strcmp(e->name, NAME[k]);
         for (uint32_t pi = 0; pi < e->npresets; pi++) {
@@ -115,10 +115,10 @@ int main(void)
             if (!(pk > 500 && pk < 32000)) { printf("m2k: %s %s peak %d\n", NAME[k], e->presets[pi].name, (int)pk); ok = 0; }
         }
     }
-    check("every preset of the eight sounds: one note at velocity 127, short of the voice's clip (32000)", ok);
+    check("every preset of the four sounds: one note at velocity 127, short of the voice's clip (32000)", ok);
 
     ok = 1;
-    for (uint32_t k = 0; k < 8u; k++) {
+    for (uint32_t k = 0; k < 4u; k++) {
         const engine_t *e = ENGINES[ENG7[k]];
         for (uint32_t pi = 0; pi < e->npresets; pi++) {
             setup(ENG7[k], pi);
@@ -134,7 +134,7 @@ int main(void)
             }
             trk_note_on(&trk[0], 60, 110);
             int32_t again = render_peak(FS / 20u, 0);
-            if (!idle || again > fresh + fresh / (ENG7[k] == 11u ? 2 : 4)) {
+            if (!idle || again > fresh + fresh / 4) {
                 printf("m2k: %s %s first note %d, after silence %d (idle %u)\n", NAME[k], e->presets[pi].name,
                        (int)fresh, (int)again, idle);
                 ok = 0;
@@ -160,31 +160,27 @@ int main(void)
         saw_render(1, 30, 0, 127, y, NS); double moved = band(y, NS, 4800);
         check("FILTER on: ENV -> FLT opens the cutoff (4.8 kHz up 10 dB or more)", 10 * log10(moved / still) >= 10);
         ok = 1;
-        for (uint32_t k = 4; k < 7u; k++) {
+        for (uint32_t k = 3; k < 4u; k++) {
             mt_render(ENG7[k], 0, 127, off, NS); double h0 = band(off, NS, 4800);
             mt_render(ENG7[k], 1, 30, y, NS); double h1 = band(y, NS, 4800);
             printf("m2k: FILTER on %s: LP CUT 30 takes 4.8 kHz %.1f dB against OFF\n", NAME[k], 10 * log10(h1 / h0));
             ok &= h0 > 0 && 10 * log10(h1 / h0) <= -12;
         }
-        check("FILTER on FMTONE, DUALVCO, ANALOG4: LP at CUT 30 takes 4.8 kHz 12 dB or more down (against OFF)", ok);
+        check("FILTER on FMTONE: LP at CUT 30 takes 4.8 kHz 12 dB or more down (against OFF)", ok);
     }
     {
-        setup(ENGI_SAW, 0);
+        setup(ENGI_GOLANA, 0);
         uint8_t keep = settings_midi_knob_mode;
         settings_midi_knob_mode = MK_ABSOLUTE;
         midi_parameter(&trk[0], 74, 32); midi_parameter(&trk[0], 71, 127);
         ok = trk[0].p[P_FCUT] == 32 && trk[0].p[P_FRES] == 127;
-        static const uint8_t MORE[] = {ENGI_SAW + 1u, ENGI_WAV, ENGI_FMTONE, ENGI_DUAL, ENGI_ANA4};
+        static const uint8_t MORE[] = {ENGI_SAW + 1u, ENGI_WAV, ENGI_FMTONE};
         for (uint32_t k = 0; k < NELEM(MORE); k++) {
             setup(MORE[k], 0); midi_parameter(&trk[0], 74, (uint8_t)(10 + k)); midi_parameter(&trk[0], 71, (uint8_t)(90 + k));
             ok &= trk[0].p[P_FCUT] == (int16_t)(10 + k) && trk[0].p[P_FRES] == (int16_t)(90 + k);
         }
-        check("CC 74 / 71: the FILTER's CUT / RES on its six (Mini-Tone's three too)", ok);
-        setup(11u, 0); int16_t fc = trk[0].p[P_FCUT], fr = trk[0].p[P_FRES];
-        midi_parameter(&trk[0], 74, 20); midi_parameter(&trk[0], 71, 100);
-        check("CC 74 / 71 on NOISE: its own FREQ / RES (no FILTER page)",
-              trk[0].p[P_E2] == 20 && trk[0].p[P_E3] == 100 && trk[0].p[P_FCUT] == fc && trk[0].p[P_FRES] == fr);
-        setup(ENGI_SAW, 0);
+        check("CC 74 / 71: the FILTER's CUT / RES on its four", ok);
+        setup(ENGI_GOLANA, 0);
         settings_midi_knob_mode = MK_REL1;
         trk[0].p[P_ATK] = 40; trk[0].p[P_FCUT] = 100; trk[0].p[P_LEVEL] = 50;
         midi_parameter(&trk[0], 73, 65); midi_parameter(&trk[0], 73, 65); midi_parameter(&trk[0], 73, 63);
@@ -202,6 +198,6 @@ int main(void)
         settings_midi_knob_mode = keep;
     }
 
-    printf(bad ? "m2k: FAILED\n" : "m2k: SAW ENS WAV NOISE FMTONE DUALVCO ANALOG4 PULS: presets, the first note after silence, the FILTER, CC 74 / 71 and REL 1: OK\n");
+    printf(bad ? "m2k: FAILED\n" : "m2k: GOLANA ENS WAV FMTONE: presets, the first note after silence, the FILTER, CC 74 / 71 and REL 1: OK\n");
     return bad != 0;
 }
