@@ -21,7 +21,7 @@ int main(void)
         static const struct { uint8_t e, n; const char *name; } back[] = {
 #if MELODEE_M2K_ENGINES
             {14, 23, "GOLANA"}, {23, 5, "ENS"}, {27, 5, "WAV"}, {11, 4, "NOISE"},
-            {29, 18, "FMTONE"}, {5, 4, "VOICE"},
+            {29, 18, "FMTONE"}, {5, 9, "VOICE"},
 #else
             {2, 6, "PHASE"}, {5, 4, "VOICE"}, {6, 5, "TRIO"},
 #endif

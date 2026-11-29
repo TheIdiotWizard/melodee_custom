@@ -2589,7 +2589,7 @@ static int test_popups(void)
         /* The Drum example: KNOB 1 stays within Sound; KNOB 2 jumps straight to Drum.
          * A fresh category starts at its first page; a previously opened page is still recalled. */
         ui_power_on(); set_engine_of(TSEL, ENGI_DRUM); go_title("EDIT 1"); frame(); press(B_EDIT);
-        uint8_t drum_pages[8];
+        uint8_t drum_pages[8] = {0};   /* (a Sound section with one page leaves [1] unset) */
         uint32_t sound_row = smap.row;
         char first[16], second[16];
         uint32_t sound_pages = smap_pages(sound_row, drum_pages);
