@@ -13,14 +13,14 @@ int main(void)
     /* Melodee Custom 1.2: PHASE (2), FM6 (12) and PROPHET (19) retired too; MONO2K's engines at 22..28.
      * 1.2.6: VOICE (5), TRIO (6) and MONO2K's STAT PAR DYN (24..26) retired; Mini-Tone's FMTONE DUALVCO ANALOG4 at 29..31.
      * 1.3.6: PULS in STAT's number (24) */
-    const uint8_t retired[]={2,6,9,11,12,15,19,22,24,25,26,28,30,31};   /* (GOLANA 14 and VOICE 5 shown; SAW PULS NOISE PHYS DUAL ANA4 dropped) */
+    const uint8_t retired[]={2,6,9,12,15,19,22,24,25,26,28,30,31};   /* (GOLANA 14 and VOICE 5 shown; SAW PULS PHYS DUAL ANA4 dropped) */
 #else
     const uint8_t retired[]={11,15};
 #endif
     {
         static const struct { uint8_t e, n; const char *name; } back[] = {
 #if MELODEE_M2K_ENGINES
-            {14, 23, "GOLANA"}, {23, 5, "ENS"}, {27, 5, "WAV"},
+            {14, 23, "GOLANA"}, {23, 5, "ENS"}, {27, 5, "WAV"}, {11, 4, "NOISE"},
             {29, 18, "FMTONE"}, {5, 4, "VOICE"},
 #else
             {2, 6, "PHASE"}, {5, 4, "VOICE"}, {6, 5, "TRIO"},
@@ -135,8 +135,8 @@ int main(void)
 #if MELODEE_SLICE
             13,
 #endif
-            ENGI_DRUM,ENGI_MIDI};
-        bad+=check("order: GOLANA FMTONE ENS WAV LOFI VOICE (WHEEL) DRM, MIDI",
+            11,ENGI_DRUM,ENGI_MIDI};
+        bad+=check("order: GOLANA FMTONE ENS WAV LOFI VOICE (WHEEL) NOISE DRM, MIDI",
                    NENG_SHOWN==NELEM(order)&&!memcmp(ENGINE_ORDER,order,sizeof order));
         set_engine_of(TSEL,ENGI_FMTONE);project_capture(&proj_scratch);proj_scratch.t[song.sel].engine=16;proj_scratch.t[song.sel].preset=2;proj_scratch.sum=proj_sum(&proj_scratch);
         bad+=check("a 1.3.4 project's VOX (engine 16) loads as VOICE (VOX's number)",!project_restore_runtime(&proj_scratch)&&TSEL->eng_req==ENGI_VOX&&TSEL->preset==2);

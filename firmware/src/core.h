@@ -120,8 +120,8 @@ static inline uint32_t eng_stored(uint32_t e);   /* a stored engine number as th
 #define MELODEE_CZ (!MELODEE_FELUCCA_ENGINES)    /* CZ-1 (engine 15): its stored tracks keep the number and play silent */
 #define MELODEE_SID (!MELODEE_FELUCCA_ENGINES)   /* SID (engine 3, LOFI's again) */
 #if MELODEE_FELUCCA_ENGINES && MELODEE_M2K_ENGINES
-#define NENG_SHOWN (7u + MELODEE_GOLANA + MELODEE_SLICE + (uint32_t)(MELODEE_WHEEL || MELODEE_LEGACY_EXTRAS))
-                                                /* GOLANA FMTONE ENS WAV LOFI VOICE [WHEEL] DRUM MIDI */
+#define NENG_SHOWN (8u + MELODEE_GOLANA + MELODEE_SLICE + (uint32_t)(MELODEE_WHEEL || MELODEE_LEGACY_EXTRAS))
+                                                /* GOLANA FMTONE ENS WAV LOFI VOICE [WHEEL] NOISE DRUM MIDI */
 #elif MELODEE_FELUCCA_ENGINES
 #define NENG_SHOWN (8u + MELODEE_SLICE + (uint32_t)(MELODEE_WHEEL || MELODEE_LEGACY_EXTRAS))
                                                 /* PROPHET FM6 PHASE LOFI VOICE TRIO [WHEEL] DRUM MIDI */

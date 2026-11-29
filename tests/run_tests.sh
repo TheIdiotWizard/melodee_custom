@@ -63,6 +63,9 @@
 #                   1.3.5; a kit stored and read back exactly in the old record (drum_patch_t, its wire bytes); the
 #                   lanes on one voice, a retrigger without a step, the hat choke, a recorded length, the knobs live;
 #                   a DRUM kit of 1.3.5 converted; demos in build/drm_demo/.
+# NOISE (tests/noise_test.c): the engine (src/eng_noise.c): COLR's slope (white, pink, brown), the filter and the
+#                   register clock following the key, META periodic at the key, no DC, no clipping at the
+#                   corners, a note from silence the same twice, the cost per voice; demos in build/noise_demo/.
 # FM6 (tests/fm6_test.c): the 6-operator FM engine (src/eng_fm6.c, src/fm6_core.c) against the DX7: the 32 algorithms
 #                   against its diagrams, pitch, levels, envelopes, modulation; no DC / clipping over the factory
 #                   patches, the macros (neutral at 0, their directions), factory presets, pack / unpack and the SysEx layouts,
@@ -290,7 +293,7 @@ if core; then
     run "CPU live takes: native replay comparison, timed input, failure cleanup and guarded restoration" "$PY" tests/audio_cpu_take_test.py
     run "target budget: natural loops and FPU decoding" "$PY" tests/target_budget_test.py
     t "retired synth identities, project/user patch preservation and favorites" engine_retirement_test -O2 $FW
-    t "shipping engines: GOLANA FMTONE ENS WAV LOFI VOICE WHEEL DRUM; SAW PULS DUALVCO ANALOG4 PHYS NOISE CZ-1 TRIO PAR DYN NOIS retired; PRESETS round trip (shipping build)" engine_retirement_felucca:engine_retirement_test -O2 $FWS
+    t "shipping engines: GOLANA FMTONE ENS WAV LOFI VOICE WHEEL NOISE DRUM; SAW PULS DUALVCO ANALOG4 PHYS CZ-1 TRIO PAR DYN NOIS retired; PRESETS round trip (shipping build)" engine_retirement_felucca:engine_retirement_test -O2 $FWS
     t "MONO2K, NOISE and Mini-Tone engines: presets, the first note after silence, the FILTER, CC 74 / 71, a relative MIDI MODE" m2k_test -O2 $FWS
     t "DRM lane mute / solo: gating, per-track state, SOLO cuts the others" drum_lane_ms_test -O2 $FWS
     t "ENV > DRIVE: each voice's drive before its amp, its shapes, VEL, FUZZ's DC, the FX picker without DRIVE" drive_test -O2 $FWS
@@ -421,7 +424,7 @@ fi
 
 if sound && [ $TABLES = 1 ]; then
     mkdir -p build/mod_demo \
-        build/drum_demo build/fm6_demo
+        build/drum_demo build/noise_demo build/noise_ship_demo build/fm6_demo
     t "regression: golden renders, health, voices, CPU budget" regress -O2 $FW -- \
         "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
     t "regression, shipping engines: golden renders, health, voices, CPU budget" regress_felucca:regress -O2 $FWS -- \
@@ -461,6 +464,10 @@ if sound && [ $TABLES = 1 ]; then
     mkdir -p build/drm_demo
     t "DRM: 29 models, ten kits, levels, storage, one voice, choke, length, live knobs, 1.3.5 kits converted, demos" \
         drm_test -O2 $FWS -- "$OUT/drm_test" build/drm_demo
+    t "NOISE: colour slopes, key-tracked filter and clock, META period, DC, clipping, retrigger, cost, demos" noise_test \
+        -DMELODEE_LEGACY_EXTRAS=1 -O2 $FW -- "$OUT/noise_test" build/noise_demo
+    t "NOISE in the shipping build: the same checks" noise_ship:noise_test -O2 $FWS -- \
+        "$OUT/noise_ship" build/noise_ship_demo
     t "FM6: the DX7's algorithms, pitch, levels, envelopes, modulation; DC, clipping, macros, patches, voices, cost, demos" \
         fm6_test -O2 $FW -- "$OUT/fm6_test" build/fm6_demo
     t "FM6: native fp32 AMS against the double reference, every modulation" fm6_ams_test -O2 $FW

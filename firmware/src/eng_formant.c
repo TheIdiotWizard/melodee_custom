@@ -204,12 +204,37 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 }
 
 static const preset_t FORMANT_PRESETS[] = {
-    /* VOWEL VOWL2 TALK SHIFT | BUZZ BREATH Q RAND */
+    /* VOWEL VOWL2 TALK SHIFT | BUZZ BREATH Q RAND ; vowels A E I O U over 0..127. The first four are this firmware's
+     * (VOX LEAD and WHISPER its own); SOUL OOH .. VOX PAD are sloop_custom's, their glide / LFO / transpose in FORMANT_X */
     {"CHOIR AAH", {0, 0, 0, 0, 40, 22, 60, 0}, {85, 90, 115, 95}, 0, 0},
     {"VOX LEAD", {32, 0, 0, 2, 90, 8, 72, 0}, {6, 70, 105, 55}, 0, 1},
     {"WOW BASS", {95, 0, 68, 0, 100, 0, 80, 0}, {0, 70, 70, 30}, 0, 1},
     {"WHISPER", {0, 95, 88, 3, 50, 120, 50, 0}, {50, 90, 110, 90}, 0, 0},
+    {"SOUL OOH", {110, 0, 0, 0, 30, 30, 55, 0}, {70, 90, 115, 90}, 0, 0},
+    {"TALKBOX", {32, 95, 60, 0, 100, 4, 75, 0}, {4, 70, 110, 40}, 0, 1},
+    {"HARMONICA", {64, 0, 0, 0, 127, 20, 70, 0}, {4, 70, 115, 25}, 0, 1},   /* a reedy harmonica, a hand tremolo that comes in on long notes */
+    {"ROBOT", {40, 40, 0, 0, 127, 0, 110, 0}, {0, 60, 110, 20}, 0, 1},
+    {"VOX PAD", {20, 100, 110, 0, 50, 30, 60, 10}, {80, 90, 118, 90}, 0, 0},
 };
+/* what a sound sets beside its EDIT values: up to three (track parameter id + 1, value) pairs */
+static const int16_t FORMANT_X[NELEM(FORMANT_PRESETS)][6] = {
+    {0}, {0},
+    {P_TRANS + 1, -12},                                      /* WOW BASS */
+    {0}, {0},
+    {P_GLIDE + 1, 60, P_LD_PIT + 1, 2, P_LRATE + 1, 89},     /* TALKBOX */
+    {P_LD_AMP + 1, 18, P_LRATE + 1, 80, P_LFADE + 1, 60},    /* HARMONICA */
+    {P_GLIDE + 1, 20},                                       /* ROBOT */
+    {0},
+};
+static void formant_track_loaded(track_t *t)
+{
+    if (t->eng_req == ENGI_VOICE) {
+        const int16_t *x = FORMANT_X[(uint32_t)t->preset % NELEM(FORMANT_X)];
+        for (uint32_t k = 0; k < 3u; k++)
+            if (x[2u * k])
+                t->p[x[2u * k] - 1] = x[2u * k + 1u];
+    }
+}
 
 static const engine_t ENG_FORMANT = {
     .name = "VOICE",

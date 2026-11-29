@@ -126,7 +126,7 @@ static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN",
 #define ENGNAME_F(n) (MELODEE_LEGACY_EXTRAS || MELODEE_FELUCCA_ENGINES ? n : "-")   /* Felucca's restored engines */
 #define ENGNAME_R(n) (MELODEE_M2K_ENGINES ? "-" : n)   /* PROPHET, FM6, PHASE (1.2.0), VOICE, TRIO, PAR, DYN (1.2.6): retired */
 static const char *const N_ENGNAME[] = {"-", "-", ENGNAME_R(ENGNAME_F("PHASE")), MELODEE_SID ? "SID" : "LOFI", "-", ENGNAME_F("VOICE"), ENGNAME_R(ENGNAME_F("TRIO")), MELODEE_LEGACY_EXTRAS || MELODEE_WHEEL ? "WHEEL" : "-", "-", "-",
-                                             "DRM", "-", ENGNAME_R("FM6"), MELODEE_SLICE ? "SLICE" : "-", MELODEE_GOLANA ? "GOLANA" : "-", MELODEE_CZ ? "CZ-1" : "-", "-", "-", "-", ENGNAME_R("PROPHET"), "-", "MIDI Track",
+                                             "DRM", MELODEE_LEGACY_EXTRAS || MELODEE_M2K_ENGINES ? "NOISE" : "-", ENGNAME_R("FM6"), MELODEE_SLICE ? "SLICE" : "-", MELODEE_GOLANA ? "GOLANA" : "-", MELODEE_CZ ? "CZ-1" : "-", "-", "-", "-", ENGNAME_R("PROPHET"), "-", "MIDI Track",
                                              "-", "ENS", "-", "-", "-", "WAV", "-", "FMTONE", "-", "-"};
 _Static_assert(NELEM(N_ENGNAME) == NENGINES, "an engine name each");
 

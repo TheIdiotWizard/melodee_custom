@@ -22,6 +22,9 @@
 #include "eng_wheel.c"
 #include "phys_dsp.c"           /* DaisySP's modal / string models (MIT): DRUM's membrane and tonal models use them (the PHYS engine is gone) */
 #include "eng_drum.c"           /* DRM (10, DRUM's number): Hortator's drum models on eight lanes (drm/) */
+#if MELODEE_LEGACY_EXTRAS || MELODEE_M2K_ENGINES
+#include "eng_noise.c"            /* NOISE (11): retired in 2.x, back in the shipping build since 1.2.8 */
+#endif
 #include "eng_fm6.c"            /* FM6: 6-operator FM rendered as Dexed renders it (fm6_core.c) */
 #include "eng_midi.c"
 #if MELODEE_SLICE
@@ -155,7 +158,11 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_RETIRED,                /* 8: retired GRAIN; stored index reserved */
     &ENG_RETIRED,                /* 9: retired PHYS (code removed); stored ID reserved */
     &ENG_DRUM,                   /* 10 (ENGI_DRUM) */
-    &ENG_RETIRED,                /* 11: retired NOISE (code removed); stored ID reserved */
+#if MELODEE_LEGACY_EXTRAS || MELODEE_M2K_ENGINES
+    &ENG_NOISE,                  /* 11 (the shipping build's) */
+#else
+    &ENG_RETIRED,                /* 11: retired NOISE; stored ID reserved */
+#endif
 #if MELODEE_M2K_ENGINES
     &ENG_RETIRED,                /* 12: FM6, retired (MELODEE_M2K_ENGINES); stored ID reserved */
 #else
@@ -230,6 +237,7 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #if MELODEE_SLICE
     13,                                                   /* SLICE */
 #endif
+    11,                                                   /* NOISE */
     ENGI_DRUM, ENGI_MIDI,
 #else
     ENGI_PROPHET,                /* Prophet replaces ANALOG in new-sound browsing */
@@ -275,13 +283,14 @@ static int eng_extra_retired(uint32_t e)
     if (MELODEE_M2K_ENGINES && (e == ENGI_PROPHET || e == ENGI_FM6 || e == 2u)) return 1;   /* their sounds: silent */
     if ((e >= ENGI_SAW + 3u && e <= ENGI_SAW + 4u) || e == ENGI_NOIS)
         return 1;                /* PAR, DYN (retired for Mini-Tone's three), NOIS (for NOISE), in every build: silent */
-    if (e == ENGI_SAW || e == ENGI_PULS || e == ENGI_DUAL || e == ENGI_ANA4 || e == 9u || e == 11u)
-        return 1;                /* SAW, PULS, DUALVCO, ANALOG4, PHYS, NOISE: their code is gone, their sounds play silent */
+    if (e == ENGI_SAW || e == ENGI_PULS || e == ENGI_DUAL || e == ENGI_ANA4 || e == 9u)
+        return 1;                /* SAW, PULS, DUALVCO, ANALOG4, PHYS: their code is gone, their sounds play silent */
     if (MELODEE_M2K_ENGINES && e == 6u)
         return 1;                /* TRIO (the shipping build's; the fixture build still plays it, and VOICE): silent */
     if (MELODEE_M2K_ENGINES && e == ENGI_VOICE) return 0;   /* 5: VOICE (Felucca's formant singer; VOX's sounds play as it) */
+    if (MELODEE_M2K_ENGINES && e == 11u) return 0;   /* NOISE: the shipping build's */
     if (MELODEE_FELUCCA_ENGINES && (e == 2u || e == 5u || e == 6u)) return 0;
-    return e == ENGI_DIGITAL || (!MELODEE_LEGACY_EXTRAS && (e == 2u || e == 5u || e == 6u || (e == 7u && !MELODEE_WHEEL)));
+    return e == ENGI_DIGITAL || (!MELODEE_LEGACY_EXTRAS && (e == 2u || e == 5u || e == 6u || (e == 7u && !MELODEE_WHEEL) || e == 11u));
 }
 /* the engines one can pick, in ENGINE_ORDER: eng_ok(e), the n-th of them
  * eng_vis(n), e's place among them eng_rank(e), the next / previous one eng_step(e, dir) (wraps) */

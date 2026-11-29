@@ -2072,7 +2072,7 @@ function makeMockDevice(opt = {}) {
     E("MIDI", ["USB", "TRS", "BLE"], 0), E("DRUM", ["OFF", ...Array.from({ length: 16 }, (_, i) => String(i + 1))], 10), E("ROUT", ["CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-16"], 0), D("CPU", F.INT, 0, 0, 0),
     D("SLOT", F.INT, 1, 33, 1), E("BOOT", ["OFF", ...Array.from({ length: 32 }, (_, i) => String(i + 1))], 0), E("LOAD", NGO, 0), E("SAVE", NGO, 0),
     E("ENG", ["-", "-", m2k ? "-" : "PHASE", "LOFI", "-", "VOICE", m2k ? "-" : "TRIO", "WHEEL",
-      "-", m2k ? "-" : "PHYS", "DRM", "-", m2k ? "-" : "FM6", "-", m2k ? "GOLANA" : "-", opt.cz ? "CZ-1" : "-", "-", "-", "-", m2k ? "-" : "PROPHET", "-", "MIDI Track",
+      "-", m2k ? "-" : "PHYS", "DRM", m2k ? "NOISE" : "-", m2k ? "-" : "FM6", "-", m2k ? "GOLANA" : "-", opt.cz ? "CZ-1" : "-", "-", "-", "-", m2k ? "-" : "PROPHET", "-", "MIDI Track",
       "-", "ENS", "-", "-", "-", "WAV", "-", "FMTONE", "-", "-"], 0), D("A4", F.INT, 400, 480, 440, null, "Hz"),
     E("CLRSQ", NGO, 0), E("INIT", NGO, 0),
     ...Array.from({length:3},()=>D("",F.INT,0,127,0)),
@@ -2144,7 +2144,12 @@ function makeMockDevice(opt = {}) {
       presets: [P("CHOIR AAH", [0, 0, 0, 0, 40, 22, 60, 0], [85, 90, 115, 95], 0),
         P("VOX LEAD", [32, 0, 0, 2, 90, 8, 72, 0], [6, 70, 105, 55], 1),
         P("WOW BASS", [95, 0, 68, 0, 100, 0, 80, 0], [0, 70, 70, 30], 1),
-        P("WHISPER", [0, 95, 88, 3, 50, 120, 50, 0], [50, 90, 110, 90], 0)] },
+        P("WHISPER", [0, 95, 88, 3, 50, 120, 50, 0], [50, 90, 110, 90], 0),
+        P("SOUL OOH", [110, 0, 0, 0, 30, 30, 55, 0], [70, 90, 115, 90], 0),
+        P("TALKBOX", [32, 95, 60, 0, 100, 4, 75, 0], [4, 70, 110, 40], 1),
+        P("HARMONICA", [64, 0, 0, 0, 127, 20, 70, 0], [4, 70, 115, 25], 1),
+        P("ROBOT", [40, 40, 0, 0, 127, 0, 110, 0], [0, 60, 110, 20], 1),
+        P("VOX PAD", [20, 100, 110, 0, 50, 30, 60, 10], [80, 90, 118, 90], 0)] },
     { name: "TRIO", titles: ["OSC", "TONE"],   /* 6: TRIO, Felucca's */
       edit: [D("WAVE", F.ENUM, 0, 15, 0, ["SAW3", "PLS3", "PPT", "SST", "TRI3", "S&T", "P&S", "P+N", "NOIS", "SYNC", "SYNCP", "SYNC3", "RING", "RING3", "R+S", "R+SP"]), D("INT2", F.SEMI, -24, 24, 0), D("INT3", F.SEMI, -24, 24, -12), D("DTN", F.INT, 0, 50, 6, null, "ct"), D("MODE", F.ENUM, 0, 3, 0, ["LP", "BP", "HP", "NOT"]), D("CUT", F.CUTOFF, 0, 127, 80), D("RES", F.PCT, 0, 127, 40), D("PW", F.PCT, 0, 127, 64)],
       presets: [P("FAT BASS", [0, 0, -12, 9, 0, 62, 45, 64], [0, 62, 60, 25], 1),
@@ -2211,6 +2216,7 @@ function makeMockDevice(opt = {}) {
   ENG.push({name:"-",titles:["-","-"],edit:Array(8).fill(NONE),presets:[]},
     {name:"MIDI Track",titles:["MIDI Track","-"],edit:[D("CH",F.INT,1,16,1),E("TRS",["OFF","ON"],0),...Array(6).fill(NONE)],
       presets:[P("MIDI Track",[1,0,0,0,0,0,0,0],[0,0,0,0],0)]});
+  if (m2k) ENG[11] = M2K_NOISE;   /* NOISE (eng_noise.c): the shipping firmware's, before DRUM */
   /* 14: GOLANA (src/eng_golana.c): its mixer and sub / drift controls live in the operator slots (P_FM1_ATK 61 ..) */
   const GOLANA_ENG = { name: "GOLANA", titles: ["OSC 1", "OSC 2"], edit: [E("WAVE", ["SAW", "PULSE", "TRI", "SINE", "MORPH"], 0), D("CTRL1", F.INT, 0, 127, 0), D("CTRL2", F.INT, 0, 127, 0), D("LFO1", F.LFOHZ, 0, 127, 60), E("WAVE2", ["SAW", "SQR", "TRI", "MIX"], 0), E("MOD", ["OFF", "RING", "SYNC", "R+S"], 0), D("SEMI", F.SEMI, -24, 24, 0), D("TUNE", F.INT, -63, 63, 0, null, "ct")],
     tdesc: { 61: D("OSC1", F.PCT, 0, 127, 127), 62: D("OSC2", F.PCT, 0, 127, 0), 63: D("NOISE", F.PCT, 0, 127, 0), 64: D("FOLD", F.PCT, 0, 127, 0),
@@ -2240,7 +2246,7 @@ function makeMockDevice(opt = {}) {
         P("AGED PAD", [0, 0, 0, 60, 0, 0, 0, 6], [98, 100, 122, 108], 0, {flt: [1, 61, 11]}),
         P("SUPERSAW", [0, 0, 0, 60, 0, 0, 0, 11], [4, 64, 124, 72], 0, {flt: [1, 114, 11]}),] };
   if (m2k) ENG.push(...M2K_ENG);   /* the 1.2 firmware: engines 22..27 (1.2.2: NOIS, 28; 1.2.6: FMTONE DUALVCO ANALOG4, 29..31) */
-  if (m2k) for (const k of [2, 6, 9, 11, 12, 19]) ENG[k] = { name: "-", titles: ["-", "-"], edit: Array(8).fill(NONE), presets: [] };   /* PHASE FM6 PROPHET
+  if (m2k) for (const k of [2, 6, 9, 12, 19]) ENG[k] = { name: "-", titles: ["-", "-"], edit: Array(8).fill(NONE), presets: [] };   /* PHASE FM6 PROPHET
                                                     (1.2.0), VOICE TRIO (1.2.6): retired */
   if (m2k) ENG[14] = GOLANA_ENG;  /* 14: GOLANA (VOICE, 5, stays Felucca's) */
   const FM6_E = ENG.findIndex((e) => e.name === "FM6"), FM6_BANK = 0;

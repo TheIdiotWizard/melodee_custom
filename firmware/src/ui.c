@@ -1069,6 +1069,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
 #if MELODEE_M2K_ENGINES
     uflt_preset_loaded(t, pi);                        /* (its FILTER) */
     mt_track_loaded(t);                               /* (Mini-Tone's: their extra controls) */
+    formant_track_loaded(t);                          /* (VOICE's: glide, LFO, transpose) */
 #if MELODEE_GOLANA
     gol_track_loaded(t);                              /* (GOLANA's: its mixer, sub and ENV 2) */
 #endif

@@ -136,7 +136,7 @@ static uint32_t voice_units(const track_t *t)
 #if MELODEE_M2K_ENGINES                                /* (params.c weight_kind's order) */
     uint32_t en = t->engine;
     /* (the weights' slots: GOL GOLANA where SAW was, DUAL's is VOICE; A4 and PHYS: gone) */
-    int k = en == ENGI_GOLANA ? 0 : en == ENGI_SAW + 1u ? 1 : en == ENGI_FMTONE ? 2 : en == ENGI_WAV ? 3 :
+    int k = en == ENGI_GOLANA ? 0 : en == ENGI_SAW + 1u ? 1 : en == ENGI_FMTONE ? 2 : en == ENGI_WAV || en == 11u ? 3 :
             e == &ENG_DRUM ? 4 : e == &ENG_LOFI ? 5 : en == ENGI_VOICE ? 6 : e == &ENG_WHEEL ? 8 : -1;
 #elif MELODEE_FELUCCA_ENGINES                          /* (params.c weight_kind's order) */
     int k = e == &ENG_P5_TEST ? 0 : e == &ENG_FM6 ? 1 : e == &ENG_DRUM ? 2 : e == &ENG_FPHASE ? 3 : e == &ENG_LOFI ? 4 :
