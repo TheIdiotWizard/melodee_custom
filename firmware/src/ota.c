@@ -301,11 +301,21 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
         return -7;
     if (official && !boot) {            /* the official loader writes the head: it must equal ours */
         ota_show(2, 0);
+        uint32_t bad = 0, first = 0, j;
         for (i = 0; i < 0x4000u; i += 512u) {
             if (ota_read(fl_off + i, b, 512) || ota_fread(i, mine, 512))
                 return -4;
-            if (!ota_memeq(b, mine, 512))
-                return -5;
+            if (!ota_memeq(b, mine, 512)) {
+                if (!bad) {
+                    for (j = 0; b[j] == mine[j]; j++) {}
+                    first = (i + j) << 16 | (uint32_t)mine[j] << 8 | b[j];   /* offset, the FM-1's byte, the file's */
+                }
+                bad++;
+            }
+        }
+        if (bad) {                      /* say where, so the difference can be reported (the FM-1 shows it for a few seconds) */
+            ota_show(0x100u + bad, (int32_t)first);
+            return -5;
         }
     }
     /* 4. stage the package's loader: erase, body, verify, head last */

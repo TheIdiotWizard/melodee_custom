@@ -28,6 +28,22 @@ static void ota_show(uint32_t step, int32_t code)
     char b[24];
     lcd_fill(0, 0, 240, 240, T_BG);
     draw_text_box(0, 80, 240, TY_VL, "UPDATE", T_TEXT, 1);   /* (large type) */
+    if (step >= 0x100u) {                               /* -5: the first byte that differs, and how many 512-byte blocks */
+        static const char HX[] = "0123456789ABCDEF";
+        uint32_t v = (uint32_t)code, k = 0, o = v >> 16, n = step - 0x100u;
+        b[k++] = 'A'; b[k++] = 'T'; b[k++] = ' ';
+        for (int sh = 12; sh >= 0; sh -= 4)
+            b[k++] = HX[(o >> sh) & 15u];
+        b[k++] = ' '; b[k++] = HX[(v >> 4) & 15u]; b[k++] = HX[v & 15u];                 /* the file's byte */
+        b[k++] = '/'; b[k++] = HX[(v >> 12) & 15u]; b[k++] = HX[(v >> 8) & 15u];         /* the FM-1's */
+        b[k] = 0;
+        draw_text_box(0, 128, 240, TY_TX, "HEAD DIFFERS", T_THEME, 1);
+        draw_text_box(0, 150, 240, TY_TX, b, T_TEXT, 1);
+        b[0] = (char)('0' + n / 10u); b[1] = (char)('0' + n % 10u); b[2] = ' '; b[3] = 'B'; b[4] = 'L'; b[5] = 'K'; b[6] = 0;
+        draw_text_box(0, 172, 240, TY_TX, b, T_TEXT, 1);
+        fm1_delay_ms(8000);
+        return;
+    }
     if (step < 9u) {
         draw_text_box(0, 128, 240, TY_TX, STEP[step < 6u ? step : 0], T_THEME, 1);
         return;

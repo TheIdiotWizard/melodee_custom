@@ -162,6 +162,11 @@ should not be used to force the return. Please
 [report it](https://github.com/keremimo/melodee/issues) with the Melodee version,
 the code on the FM-1's screen, and how Melodee or Felucca was first installed on it.
 
+When the head differs, builds from `next-` nightlies after this change show **HEAD DIFFERS**
+on the FM-1 for eight seconds before **FAILED -5**: the offset of the first differing byte
+(`AT 0xNNNN`, the file's byte, then the FM-1's), and how many of the 32 512-byte blocks
+differ. Please include those with the report. Nothing is written in that case.
+
 An interrupted return to stock is resumed only in the official update mode
 (`ota-FM-1_015`): select the official file again and press **Return to official V15**.
 If the FM-1 is in Melodee's update mode instead (**Melodee Update**, `ota-FM-1_900`),
