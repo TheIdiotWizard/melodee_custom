@@ -826,11 +826,11 @@ static void engine_batch_kernel(const void *data,int32_t *pcm)
 static inline void engine_join(void) {}
 static void engine_render(track_t *t,voice_t *v,const engine_t *e,int32_t *out,uint32_t n,const vmod_t *m)
 {
-    if(audio_batch_active && ((MELODEE_CZ&&e==&ENG_CZ) || (MELODEE_SID&&e==&ENG_SID) || e==&ENG_DRUM)){
+    if(audio_batch_active && ((MELODEE_CZ&&e==&ENG_CZ) || (MELODEE_SID&&e==&ENG_SID) || e==&ENG_DRUM || (MELODEE_GOLANA&&e==ENGINES[ENGI_GOLANA]))){
         engine_batch_t j;j.track=t;j.voice=v;j.engine=e;j.modulation=*m;j.n=n;
         for(uint32_t k=0;k<8u;k++)j.engine_params[k]=t->p[P_E0+k];
         for(uint32_t k=0;k<DV_NLANE;k++)j.lane_params[k]=t->p[P_LN0+k];
-        audio_batch_push(engine_batch_kernel,&j,sizeof j,out,n,(MELODEE_CZ&&e==&ENG_CZ)?AP_CZ:(MELODEE_SID&&e==&ENG_SID)?AP_SID:AP_909);return;
+        audio_batch_push(engine_batch_kernel,&j,sizeof j,out,n,(MELODEE_CZ&&e==&ENG_CZ)?AP_CZ:(MELODEE_SID&&e==&ENG_SID)?AP_SID:e==&ENG_DRUM?AP_909:AP_CZ);return;   /* (GOLANA: CZ's slot, 2100: the shipping build has no CZ-1) */
     }
     e->render(t,v,out,n,m);
 }

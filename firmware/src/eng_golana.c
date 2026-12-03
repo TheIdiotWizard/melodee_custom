@@ -70,6 +70,7 @@ typedef struct {
     uint16_t dn;                 /* DRIFT: blocks until the wander's next target */
     int16_t d1, d2, dc;          /* DRIFT: this note's offsets, OSC 1, OSC 2 and the cutoff (Q15, -1..1) */
     int16_t dw, dt;              /* DRIFT: the slow wander and its target (Q15) */
+    int32_t dseed;               /* DRIFT: this voice's own random state (a voice renders on either core: nothing shared is written) */
 } gol_voice_t;
 typedef struct {
     gol_voice_t v[GOL_POLY];
@@ -128,12 +129,14 @@ static inline int32_t gol_fold_aa(int32_t x, int32_t *xp, int32_t *gp, uint32_t 
 /* DRIFT: the note's offsets and the wander (a new target every ~0.37 s, followed over about as long), in 1/4096 of the
  * pitch (2.37 a cent: up to +-12 ct each oscillator, +-5 ct the wander) -> *df1, *df2, and in cutoff units (the return).
  * Out of line: gol_render's loop as it was */
-static __attribute__((noinline)) int32_t gol_drift(gol_part_t *g, gol_voice_t *s, int32_t drift, int32_t *df1, int32_t *df2)
+static __attribute__((noinline)) int32_t gol_drift(gol_voice_t *s, int32_t drift, int32_t *df1, int32_t *df2)
 {
     int32_t dw;
+    if (!s->dseed)
+        s->dseed = 0x1D872B41;
     if (!s->dn--) {
         s->dn = 511;
-        s->dt = (int16_t)(noise32(&g->seed) >> 16);
+        s->dt = (int16_t)(noise32(&s->dseed) >> 16);
     }
     s->dw = (int16_t)(s->dw + ((s->dt - s->dw) >> 9));
     dw = (s->dw * drift) >> 15;
@@ -180,6 +183,7 @@ static void gol_note_on(track_t *t, voice_t *v)
             s->d1 = (int16_t)(noise32(&g->seed) >> 16);
             s->d2 = (int16_t)(noise32(&g->seed) >> 16);
             s->dc = (int16_t)(noise32(&g->seed) >> 16);
+            s->dseed = noise32(&g->seed) | 1;
         }
     }
     if (!s->nst)
@@ -208,7 +212,7 @@ static void gol_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     need2 = ring || sync || w1 == GOL_SINE || clamp(p[GOL_MIX2], 0, 127) != 0;   /* OSC 2 reaches the sound (mixer, ring, sync, SINE's modulation) */
     lfo1 = g->lfo1;
     if (drift)
-        dcut = gol_drift(g, s, drift, &df1, &df2);
+        dcut = gol_drift(s, drift, &df1, &df2);
     /* pitches (1/16 semitone): the voice's (glide, unison, tune, bend, ENV and LFO in m) */
     pitch2 = m->pitch16 + clamp(p[P_E6], -24, 24) * 16;
     inc1 = df1 ? cents_inc(clamp(m->pitch16, 0, 2047), 0, m->fine + df1) : m->inc;
