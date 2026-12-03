@@ -104,7 +104,8 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     uint32_t inc = m->inc, i, te, tp, rp, rn, ratio, bws, f0;
     uint32_t ph = v->ph[0];
     int32_t y1 = v->s[0], y2 = v->s[1], y3 = v->s[2], y4 = v->s[3], y5 = v->s[4], y6 = v->s[5];
-    int32_t y7 = (int32_t)v->ph[1], y8 = (int32_t)v->ph[2], lp = v->s[6], nst = formant_nz;
+    int32_t y7 = (int32_t)v->ph[1], y8 = (int32_t)v->ph[2], lp = v->s[6], nst;
+    nst = (int32_t)(((uint32_t)v->age + 1u) * 2654435761u ^ ph * 2246822519u ^ (uint32_t)y7 * 40503u) | 1;   /* breath noise: this voice's own (a voice may render on the second core) */
 
     /* vowel: VOWEL -> VOWL2 over TALK after note-on; ENV / LFO -> FLT move both */
     k = 0;
@@ -193,7 +194,6 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     v->ph[0] = ph;
     v->ph[1] = (uint32_t)y7;
     v->ph[2] = (uint32_t)y8;
-    formant_nz = nst;
     v->s[0] = y1;
     v->s[1] = y2;
     v->s[2] = y3;

@@ -824,13 +824,34 @@ static void engine_batch_kernel(const void *data,int32_t *pcm)
 }
 
 static inline void engine_join(void) {}
+#if MELODEE_M2K_ENGINES
+/* The shipping engines that render on the second core, as Prophet, FM6 and the drums do (by engine number: LOFI 3, VOICE 5,
+ * WHEEL 7, NOISE 11, GOLANA 14, ENS 23, WAV 27, FMTONE 29). Each voice keeps its state in its own voice_t or its own
+ * slot of the part's engine memory and writes nothing shared. An engine with engine memory (WHEEL, GOLANA, ENS, WAV,
+ * FMTONE) renders on CPU0 until that memory exists: resource_get allocates, and only CPU0 may. The cost: a voice's
+ * estimate in the queue's units (Prophet 3100, FM6 1250), a first guess to tune from the CPU readout */
+static uint32_t engine_batch_cost(const track_t *t)
+{
+    static const struct { uint8_t id, mem; uint16_t cost; } B[] = {
+        {3, 0, 500}, {5, 0, 900}, {7, 1, 700}, {11, 0, 600}, {14, 1, 1500}, {23, 1, 1500}, {27, 1, 1000}, {29, 1, 1200},
+    };
+    for (uint32_t k = 0; k < NELEM(B); k++)
+        if (B[k].id == t->engine)
+            return B[k].mem && !resource[RES_ENGINE0 + (uint32_t)(t - trk)].size ? 0u : B[k].cost;
+    return 0;
+}
+#else
+static uint32_t engine_batch_cost(const track_t *t) { (void)t; return 0; }
+#endif
 static void engine_render(track_t *t,voice_t *v,const engine_t *e,int32_t *out,uint32_t n,const vmod_t *m)
 {
-    if(audio_batch_active && ((MELODEE_CZ&&e==&ENG_CZ) || (MELODEE_SID&&e==&ENG_SID) || e==&ENG_DRUM || (MELODEE_GOLANA&&e==ENGINES[ENGI_GOLANA]))){
+    uint32_t cost=engine_batch_cost(t);
+    if(audio_batch_active && ((MELODEE_CZ&&e==&ENG_CZ) || (MELODEE_SID&&e==&ENG_SID) || e==&ENG_DRUM || cost)){
         engine_batch_t j;j.track=t;j.voice=v;j.engine=e;j.modulation=*m;j.n=n;
         for(uint32_t k=0;k<8u;k++)j.engine_params[k]=t->p[P_E0+k];
         for(uint32_t k=0;k<DV_NLANE;k++)j.lane_params[k]=t->p[P_LN0+k];
-        audio_batch_push(engine_batch_kernel,&j,sizeof j,out,n,(MELODEE_CZ&&e==&ENG_CZ)?AP_CZ:(MELODEE_SID&&e==&ENG_SID)?AP_SID:e==&ENG_DRUM?AP_909:AP_CZ);return;   /* (GOLANA: CZ's slot, 2100: the shipping build has no CZ-1) */
+        if(cost){audio_batch_push_cost(engine_batch_kernel,&j,sizeof j,out,n,AP_CZ,cost);return;}   /* (the shipping build has no CZ-1: its slot) */
+        audio_batch_push(engine_batch_kernel,&j,sizeof j,out,n,(MELODEE_CZ&&e==&ENG_CZ)?AP_CZ:(MELODEE_SID&&e==&ENG_SID)?AP_SID:AP_909);return;
     }
     e->render(t,v,out,n,m);
 }
