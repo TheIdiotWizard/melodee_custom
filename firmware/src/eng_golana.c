@@ -192,7 +192,7 @@ static void gol_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     gol_voice_t *s = gol_voice(t, g, v);
     const int16_t *p = t->p;
     uint32_t w1, w2, md, i, st, so, inc1, inc2;
-    int32_t lfo1, ctrl1, x1, x2, xn, xs, fold, drift, df1 = 0, df2 = 0, dcut = 0, pitch2, ring, sync, fon;
+    int32_t lfo1, ctrl1, x1, x2, xn, xs, fold, drift, df1 = 0, df2 = 0, dcut = 0, pitch2, ring, sync, fon, need2;
     uflt_t flt;
     if (!s)
         return;
@@ -205,6 +205,7 @@ static void gol_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     st = (uint32_t)clamp(p[GOL_SUBTYPE], 0, 7);
     so = 1u + (st & 1u);                                /* SUB: its type, its octaves down */
     fon = p[P_FMODE] != 0;
+    need2 = ring || sync || w1 == GOL_SINE || clamp(p[GOL_MIX2], 0, 127) != 0;   /* OSC 2 reaches the sound (mixer, ring, sync, SINE's modulation) */
     lfo1 = g->lfo1;
     if (drift)
         dcut = gol_drift(g, s, drift, &df1, &df2);
@@ -246,7 +247,9 @@ static void gol_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
         for (i = 0; i < n; i++) {
             int32_t o1, o2, sx, y;
             /* OSC 2 first (SINE's cross modulation reads it); its sync restart rounded as in ANALOG's */
-            if (sync && w2 == 0u) {
+            if (!need2) {
+                o2 = 0;                                 /* OSC 2 unheard: not rendered */
+            } else if (sync && w2 == 0u) {
                 int32_t bl = blep(ph1, inc2);
                 if (jl) {
                     bl = (bl * ((jl - 1) >> 1)) >> 15;
