@@ -5,6 +5,63 @@
  * spread and shared Chorus. Host elapsed time is not a device deadline. */
 #define AUDIO_MATRIX_INCLUDE 1
 #include "dual_core_test.c"
+#if MELODEE_M2K_ENGINES
+/* The shipping build: nine engines (GOLANA ENS WAV FMTONE NOISE LOFI VOICE WHEEL DRUM) over the four tracks. Every ordered
+ * pair of engines meets on any two tracks: a, b, c free, d = (a + b + c) mod 9 -> 729 assignments. */
+#define MATRIX_N SHIP_NENG
+static uint64_t matrix_hash;
+static void matrix_setup(const uint32_t cat[4], uint32_t variant)
+{
+    world_reset();
+    for (uint32_t p = 0; p < NPART; p++) {
+        uint32_t c = cat[p];
+        host_preset(&trk[p], ship_engines[c], variant + p);
+        trk[p].p[P_VOICE] = V_POLY; trk[p].p[P_ALLOC] = 0; trk[p].p[P_LEVEL] = 40;
+        if (variant & 1u) { trk[p].p[P_FMODE] = 1 + (variant >> 1) % 4u; trk[p].p[P_FCUT] = 80; trk[p].p[P_FRES] = 50; }
+        for (uint32_t k = 0; k < 2; k++) trk_note_on(&trk[p], ship_engines[c] == ENGI_DRUM ? (k ? 38 : 36) : 48 + p * 3 + k * 7, 110);
+        assert(active_voices(&trk[p]) >= 1u);                 /* (the sixteen-unit budget may steal across parts: the same in both renders) */
+    }
+}
+static void matrix_render(const uint32_t cat[4], uint32_t variant, int parallel)
+{
+    audio_worker_online = 1; serial_render = !parallel; matrix_setup(cat, variant);
+    for (uint32_t block = 0; block < 96u; block++) {
+        int32_t out[CTL * 2];
+        if (block == 16u) for (uint32_t p = 0; p < 4; p++) { trk[p].p[P_SPRD] = 42; trk[p].p[P_M1SRC] = MS_LFO; trk[p].p[P_M1DST] = MD_CUT; trk[p].p[P_M1AMT] = 24; }
+        if (block == 32u) for (uint32_t p = 0; p < 4; p++) for (uint32_t k = 0; k < 2; k++) trk_note_off(&trk[p], ship_engines[cat[p]] == ENGI_DRUM ? (k ? 38 : 36) : 48 + p * 3 + k * 7);
+        if (block == 40u) for (uint32_t p = 0; p < 4; p++) for (uint32_t k = 0; k < 2; k++) trk_note_on(&trk[p], ship_engines[cat[p]] == ENGI_DRUM ? (k ? 38 : 36) : 48 + p * 3 + k * 7, 100);
+        if (block == 56u) { song.g[G_MFXTYPE] = FX_CHORUS; for (uint32_t p = 0; p < 4; p++) trk[p].p[P_FXSEND] = 30; }
+        if (block == 72u) for (uint32_t p = 0; p < 4; p++) { trk[p].p[P_E1] += 1; trk[p].p[P_LD_PIT] = 4; }
+        mix_block(out, CTL);
+        assert(!audio_batch_count && AW_LOAD(&audio_worker.request) == AW_LOAD(&audio_worker.complete));
+        assert(!resource_failures && !audio_worker.timeouts && !injected_faults);
+        if (block < 16u) for (uint32_t p = 0; p < 4; p++) assert(active_voices(&trk[p]) >= 1u);
+        uint64_t h = 0;
+        for (uint32_t p = 0; p < NPART; p++) h = h * 1099511628211ull ^ ship_state_hash(p);
+        if (!parallel) { memcpy(reference + block * CTL * 2, out, sizeof out); ship_state_reference[0][block] = h; }
+        else {
+            if (memcmp(reference + block * CTL * 2, out, sizeof out) || ship_state_reference[0][block] != h) {
+                fprintf(stderr, "matrix mismatch %s/%s/%s/%s block %u\n", ship_names[cat[0]], ship_names[cat[1]], ship_names[cat[2]], ship_names[cat[3]], block);
+                abort();
+            }
+            for (uint32_t i = 0; i < CTL * 2; i++) matrix_hash = matrix_hash * 1099511628211ull ^ (uint32_t)out[i];
+        }
+    }
+}
+int main(void)
+{
+    pthread_t thread; assert(!pthread_create(&thread, 0, worker_thread, 0)); while (!AW_LOAD(&audio_worker.ready)) sched_yield();
+    uint32_t cases = 0; resource_failures = 0;
+    for (uint32_t a = 0; a < MATRIX_N; a++) for (uint32_t b = 0; b < MATRIX_N; b++) for (uint32_t c = 0; c < MATRIX_N; c++) {
+        const uint32_t cat[4] = {a, b, c, (a + b + c) % MATRIX_N};
+        matrix_render(cat, cases, 0); matrix_render(cat, cases, 1); cases++;
+    }
+    assert(cases == 729u && audio_batch_pairs);
+    assert(!pthread_cancel(thread)); assert(!pthread_join(thread, 0));
+    printf("Audio matrix: 729 ordered assignments of GOLANA ENS WAV FMTONE NOISE LOFI VOICE WHEEL DRUM over four tracks, two notes per track (the voice budget may steal; DRM: its one voice), FILTER / controls / releases / retriggers / spread / Chorus, serial/concurrent PCM and engine state identical; hash %llx: OK\n", (unsigned long long)matrix_hash);
+    return 0;
+}
+#else
 static const uint8_t matrix_engines[6]={ENGI_PROPHET,ENGI_FM6,ENGI_CZ,3,ENGI_DRUM,ENGI_DRUM};
 static uint64_t matrix_hash;
 static void matrix_setup(const uint32_t cat[4],uint32_t variant)
@@ -60,3 +117,4 @@ int main(void)
     printf("Audio matrix: 1296 ordered assignments, two notes per track (DRM: on its one voice), controls/releases/retriggers/spread/Chorus, serial/concurrent PCM identical; hash %llx: OK\n",(unsigned long long)matrix_hash);
     return 0;
 }
+#endif

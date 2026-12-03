@@ -49,8 +49,10 @@ static int serial_render;
 
 #define FRAMES (CTL * 256u)
 static int32_t reference[FRAMES * 2];
+#if !MELODEE_M2K_ENGINES
 static p5_part_t prophet_state_reference[NPART][FRAMES/CTL];
 static uint8_t prophet_state_present[NPART][FRAMES/CTL];
+#endif
 static _Atomic uint32_t held_job_entered, held_job_release;
 static void held_job(void *context)
 {
@@ -65,6 +67,129 @@ static void *worker_thread(void *unused)
     audio_worker_loop();
     return 0;
 }
+#if MELODEE_M2K_ENGINES
+/* The shipping build (MELODEE_M2K_ENGINES: Prophet, FM6, CZ-1 and SID are retired): the engines that render on the second
+ * core are GOLANA, ENS, WAV, FMTONE, NOISE, LOFI, VOICE, WHEEL and the drums. */
+#define SHIP_NENG 9u
+static const uint8_t ship_engines[SHIP_NENG] = {ENGI_GOLANA, ENGI_SAW + 1u, ENGI_WAV, ENGI_FMTONE, 11u, 3u, ENGI_VOICE, 7u, ENGI_DRUM};
+static const char *const ship_names[SHIP_NENG] = {"GOLANA", "ENS", "WAV", "FMTONE", "NOISE", "LOFI", "VOICE", "WHEEL", "DRUM"};
+static uint64_t ship_state_reference[NPART][FRAMES / CTL];
+static void world_reset(void)
+{
+    memset(trk, 0, sizeof trk); trk_voices_bind();
+    memset(&song, 0, sizeof song);
+    eng_state_reset();
+    memset(midi_bend_q8, 0, sizeof midi_bend_q8);
+    memset(midi_bend_target, 0, sizeof midi_bend_target);
+    memset(&mod, 0, sizeof mod);
+    memset(resource, 0, sizeof resource);
+    memset(mix_cache, 0, sizeof mix_cache);
+    memset(fx_state, 0, sizeof fx_state);
+    track_solo = 0;
+    for (uint32_t i = 0; i < NPART; i++) solo_gain[i] = 32768;
+    lim_env = LIM_T;
+    dc_l = dc_r = dce_l = dce_r = 0;
+    rng_state = 0x12345678u;
+    mod_seed = 0x2545F491u;
+    dith_r = DITH_SEED;
+    vage = 0; panic_req = 0;
+    voice_kills = 0;
+    formant_nz = 0x2545F491;                    /* (VOICE's note-on draws its random vowel from this one: every case from the same start) */
+    fx_bus_mix = fx_bus_target = fx_bus_pending = fx_bus_result = 0; fx_epoch++;
+    host_tracks_init();
+}
+/* the part's engine memory and its voices, as one hash: a lost or reordered voice shows even while the PCM is still silent
+ * (a slow attack) */
+static uint64_t ship_state_hash(uint32_t part)
+{
+    uint64_t h = 1469598103934665603ull;
+    const uint8_t *b = (const uint8_t *)trk[part].v;
+    for (uint32_t i = 0; i < sizeof trk[part].v; i++) h = (h ^ b[i]) * 1099511628211ull;
+    if (resource[RES_ENGINE0 + part].size && resource[RES_ENGINE0 + part].ptr) {
+        b = resource[RES_ENGINE0 + part].ptr;
+        for (uint32_t i = 0; i < resource[RES_ENGINE0 + part].size; i++) h = (h ^ b[i]) * 1099511628211ull;
+    }
+    return h;
+}
+static void setup_case(uint32_t alg, uint32_t eng, uint32_t voices)   /* (the shared FX bus cases: four GOLANA tracks) */
+{
+    (void)alg; (void)eng;
+    world_reset();
+    for (uint32_t i = 0; i < NPART; i++) {
+        host_preset(&trk[i], ENGI_GOLANA, i);
+        trk[i].p[P_LEVEL] = 70;
+        trk[i].p[P_VOICE] = V_POLY;
+    }
+    for (uint32_t i = 0; i < voices; i++) trk_note_on(&trk[i % NPART], 48u + i, 70u + i * 3u);
+}
+/* e: an engine of ship_engines; preset: its sound (track i takes preset + i); variant: bit 0 the FILTER page, bit 1 SPREAD,
+ * bit 2 the mod matrix, bit 3 a stolen-voice pile (twice the notes) */
+static void ship_case(int parallel, uint32_t e, uint32_t preset, uint32_t voices, uint32_t variant)
+{
+    world_reset();
+    audio_worker_online = 1;
+    serial_render = !parallel;
+    for (uint32_t i = 0; i < NPART; i++) {
+        host_preset(&trk[i], ship_engines[e], preset + i);
+        trk[i].p[P_LEVEL] = 70;
+        trk[i].p[P_VOICE] = ship_engines[e] == ENGI_DRUM ? trk[i].p[P_VOICE] : V_POLY;
+        if (variant & 1u) { trk[i].p[P_FMODE] = 1; trk[i].p[P_FCUT] = 70; trk[i].p[P_FRES] = 60; }
+        if (variant & 2u) trk[i].p[P_SPRD] = 42;
+        if (variant & 4u) {
+            trk[i].p[P_M1SRC] = MS_LFO; trk[i].p[P_M1DST] = MD_PITCH; trk[i].p[P_M1AMT] = 12;
+            trk[i].p[P_M2SRC] = MS_VEL; trk[i].p[P_M2DST] = MD_PAN; trk[i].p[P_M2AMT] = 7;
+        }
+    }
+    uint32_t notes = (variant & 8u) ? voices * 2u : voices;
+    for (uint32_t i = 0; i < notes; i++) trk_note_on(&trk[i % NPART], 40u + i * 3u, 70u + (i * 7u) % 50u);
+    for (uint32_t pos = 0; pos < FRAMES; pos += CTL) {
+        int32_t out[2 * CTL];
+        if (pos == CTL * 32u) midi_bend_target[0] = 256;
+        if (pos == CTL * 64u) for (uint32_t i = 0; i < notes; i++) trk_note_off(&trk[i % NPART], 40u + i * 3u);
+        if (pos == CTL * 96u) for (uint32_t i = 0; i < notes; i++) trk_note_on(&trk[i % NPART], 52u + i, 110u);
+        if (pos == CTL * 128u) { trk[1].p[P_FCUT] = 40; trk[1].p[P_E1] += 5; }
+        if (pos == CTL * 160u) { trk[0].eng_req = ship_engines[(e + 1u) % SHIP_NENG]; }   /* an engine switch mid-song */
+        if (pos == CTL * 192u) { panic_req = 1; events_block(CTL); }
+        mix_block(out, CTL);
+        assert(AW_LOAD(&audio_worker.request) == AW_LOAD(&audio_worker.complete));
+        assert(!audio_batch_count && !resource_failures && !audio_worker.timeouts && !injected_faults);
+        if (!parallel) memcpy(reference + 2u * pos, out, sizeof out);
+        else if (memcmp(reference + 2u * pos, out, sizeof out)) {
+            fprintf(stderr, "difference: %s preset %u voices %u variant %u block %u\n", ship_names[e], preset, voices, variant, pos / CTL);
+            abort();
+        }
+        for (uint32_t part = 0; part < NPART; part++) {
+            uint64_t h = ship_state_hash(part);
+            if (!parallel) ship_state_reference[part][pos / CTL] = h;
+            else if (h != ship_state_reference[part][pos / CTL]) {
+                fprintf(stderr, "state difference: %s preset %u voices %u variant %u part %u block %u\n", ship_names[e], preset, voices, variant, part, pos / CTL);
+                abort();
+            }
+        }
+    }
+    serial_render = 0;
+}
+/* A CPU1 fault mid-song: the next block's check retires the worker and CPU0 renders every sounding voice itself. */
+static void ship_retire(uint32_t e)
+{
+    world_reset();
+    audio_worker_online = 1; serial_render = 0;
+    for (uint32_t i = 0; i < NPART; i++) { host_preset(&trk[i], ship_engines[e], i); trk[i].p[P_VOICE] = V_POLY; trk[i].p[P_LEVEL] = 70; }
+    for (uint32_t i = 0; i < 8u; i++) trk_note_on(&trk[i % NPART], 48u + i * 3u, 100);
+    uint32_t jobs = 0; int32_t peak = 0;
+    for (uint32_t pos = 0; pos < CTL * 64u; pos += CTL) {
+        int32_t out[2 * CTL];
+        audio_worker_check();
+        if (pos == CTL * 16u) injected_faults = 1;
+        mix_block(out, CTL);
+        assert(AW_LOAD(&audio_worker.request) == AW_LOAD(&audio_worker.complete));
+        if (pos == CTL * 17u) { assert(!audio_worker_online); jobs = audio_worker.jobs; }
+        if (pos > CTL * 16u) for (uint32_t i = 0; i < 2u * CTL; i++) if (abs(out[i]) > peak) peak = abs(out[i]);
+    }
+    assert(audio_worker.jobs == jobs && peak > 0);
+    injected_faults = 0; audio_worker_online = 1;
+}
+#else
 static void setup_case(uint32_t alg, uint32_t eng, uint32_t voices)
 {
     memset(trk, 0, sizeof trk);trk_voices_bind();
@@ -178,12 +303,14 @@ static void fm6_control_jobs(int parallel, uint32_t eng)
     }
     memset(midi_verb,0,sizeof midi_verb);audio_batch_native_fm6=0;
 }
+#endif
 static uint32_t active_voices(const track_t *t)
 {
     uint32_t count=0;
     for(uint32_t i=0;i<NVOICE;i++)count+=t->v[i].active && t->v[i].stage!=4u;
     return count;
 }
+#if !MELODEE_M2K_ENGINES
 static void prophet_allocation(void)
 {
     setup_case(0,0,0);
@@ -313,6 +440,7 @@ static void prophet_case(int parallel,uint32_t preset,uint32_t mode,uint32_t voi
     }
     serial_render=0;
 }
+#endif
 static void *release_stalled_job(void *unused)
 {(void)unused;struct timespec t={0,5000000};nanosleep(&t,0);atomic_store(&held_job_release,1);return 0;}
 static void shared_bus_retire(void)
@@ -363,6 +491,7 @@ static void batch_corruption(void)
     AB_STORE(&audio_batch_invalid,0u);AB_STORE(&audio_batch_published,0u);
     puts("Audio batch: corrupt bounds retire worker, drop partial PCM and never replay advanced state: OK");
 }
+static void noop_job(void *context) { (void)context; }
 static int dual_core_suite(void)
 {
     pthread_t thread;
@@ -371,10 +500,11 @@ static int dual_core_suite(void)
     audio_worker_online = 1;
     assert(audio_worker_submit(held_job, &held_job_release));
     while (!atomic_load(&held_job_entered)) sched_yield();
-    assert(!audio_worker_submit(fm6_worker_kernel, 0));
+    assert(!audio_worker_submit(noop_job, 0));
     assert(audio_worker.context == &held_job_release);
     atomic_store(&held_job_release, 1);
     audio_worker_join();
+#if !MELODEE_M2K_ENGINES
     for (uint32_t eng = 0; eng < 3; eng++)
         for (uint32_t alg = 0; alg < 32; alg++)
             for (uint32_t voices = 1; voices <= 16; voices++) {
@@ -383,9 +513,29 @@ static int dual_core_suite(void)
             }
     for(uint32_t eng=0;eng<3;eng++){fm6_control_jobs(0,eng);fm6_control_jobs(1,eng);}
     puts("FM6 control jobs: immediate/deferred PCM and complete native state exact under stealing, modulation and MIDI release edits");
+#endif
     for(uint32_t type=1;type<FX_COUNT;type++){if(fx_retired(type) || fx_is_midi(type))continue;shared_bus_case(0,type);shared_bus_case(1,type);}
     puts("Shared FX bus: all audio types in three-effect chains, four live synth tracks, serial/concurrent bit equality and joins: OK");
     shared_bus_retire();
+#if MELODEE_M2K_ENGINES
+    uint32_t ship_cases = 0;
+    for (uint32_t e = 0; e < SHIP_NENG; e++) {
+        uint32_t np = ENGINES[ship_engines[e]]->npresets ? ENGINES[ship_engines[e]]->npresets : 1u;
+        for (uint32_t preset = 0; preset < np; preset++) {      /* every sound, a few voices, the options by the sound's number */
+            ship_case(0, e, preset, 3u + preset % 4u, preset % 8u);
+            ship_case(1, e, preset, 3u + preset % 4u, preset % 8u);
+            ship_cases++;
+        }
+        for (uint32_t voices = 1; voices <= 8; voices++)         /* every voice count, the options in turn, a pile of stolen voices */
+            for (uint32_t variant = 0; variant < 16; variant += (voices & 1u) ? 5u : 3u) {
+                ship_case(0, e, 0, voices, variant);
+                ship_case(1, e, 0, voices, variant);
+                ship_cases++;
+            }
+        ship_retire(e);
+    }
+    assert(audio_batch_pairs > 0);
+#else
     prophet_allocation();
     uint32_t prophet_cases=0;
     for(uint32_t mode=0;mode<8;mode++)for(uint32_t voices=1;voices<=8;voices++)for(int mixed=0;mixed<2;mixed++){
@@ -402,9 +552,10 @@ static int dual_core_suite(void)
     }
     assert(p5_pairs>0 || audio_batch_pairs>0);
     prophet_retire();
+#endif
     batch_corruption();
     audio_worker_online = 0;
-    assert(!audio_worker_submit(fm6_worker_kernel, 0));
+    assert(!audio_worker_submit(noop_job, 0));
     assert(audio_worker.jobs > 0);
     assert(!pthread_cancel(thread));
     assert(!pthread_join(thread, 0));
@@ -423,7 +574,11 @@ static int dual_core_suite(void)
     assert(AW_LOAD(&audio_worker.request) == 0);
     assert(!pthread_cancel(thread));
     assert(!pthread_join(thread, 0));
+#if MELODEE_M2K_ENGINES
+    printf("dual-core: %u shipping-engine serial/concurrent cases (GOLANA ENS WAV FMTONE NOISE LOFI VOICE WHEEL DRUM) identical in PCM and in every voice and engine state; %u pairs; retire mid-song, busy/offline/wrap ok\n", ship_cases, audio_batch_pairs);
+#else
     printf("dual-core: 1536 FM6 + %u Prophet serial/concurrent cases identical; %u FM6 / %u Prophet pairs; eight-voice allocation, retire mid-song, busy/offline/wrap ok\n", prophet_cases,fm6_pairs,p5_pairs);
+#endif
     return 0;
 }
 

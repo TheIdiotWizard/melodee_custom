@@ -432,6 +432,8 @@ if sound && [ $TABLES = 1 ]; then
     t "paired FM6/Prophet voices: serial/concurrent sample equality and eight-voice allocation" dual_core_test \
         -O2 $FW -pthread
     t "audio: 1296 ordered engine assignments, releases, controls and concurrent PCM parity" audio_matrix_test -O2 $FW -pthread
+    t "paired shipping engines (GOLANA ENS WAV FMTONE NOISE LOFI VOICE WHEEL DRUM): serial/concurrent PCM and engine state, retire mid-song" dual_core_felucca_test:dual_core_test -O2 $FWS -pthread
+    t "audio, shipping engines: 729 ordered assignments, releases, controls and concurrent PCM parity" audio_matrix_felucca_test:audio_matrix_test -O2 $FWS -pthread
     t "CZ-1: every knob changes a full tone; the dim ones leave INIT and factory tones bit for bit" cz1_knob_test -O2 $FW
     t "native fp32: independent numerical references, exact pitch, quiet signals and fractional envelopes" synth_fpu_test \
         -O2 $FW
