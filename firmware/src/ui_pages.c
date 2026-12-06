@@ -600,6 +600,8 @@ static uint32_t pv_pic(int32_t *cut, int32_t *res)
         return 8u;
     if ((pg->scope == SC_ENGINE || pg->scope == SC_FM6 || pg->scope == SC_FMOP) && e == ENGI_FM6)
         return 4;
+    if (pg->scope == SC_ENGINE && (e == ENGI_FMTONE || ((MELODEE_LEGACY_EXTRAS || MELODEE_WHEEL) && e == 7u)))
+        return 4;                                       /* FMTONE: its algorithm, WHEEL: its drawbars (ui_graph.c) */
     for (c = 0; c < 4u; c++) {
         int16_t *vp;
         const param_desc_t *d = page_desc(pg, c, &vp);
@@ -778,7 +780,7 @@ static void pv_picture(void)
             sig = (sig ^ TSEL->held[i]) * 16777619u;
         sig ^= TSEL->nheld * 131u;
     }
-    if (pic == 4u || pic == 8u) {                       /* FM6: its chart, CHORD: its chord, as the panel draws them */
+    if (pic == 4u || pic == 8u) {                       /* FM6 / FMTONE / WHEEL: their charts, CHORD: its chord, as the panel draws them */
         graph_y = y;
         graph_h = h;
         graph_oy = h < H_GRAPH ? GOY - 8 : GOY;         /* (under the designer's tabs: the chart a little higher) */
