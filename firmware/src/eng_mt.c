@@ -57,7 +57,7 @@ typedef struct {
 #define FMT_BYTES (sizeof(fmt_slot_t) * FMT_POLY)
 
 /* the operator slots as FMTONE names them (A, B: ATK DEC END DEL LEV; TRK A / TRK B; FTO A / B1 / B2). P_FM3_SUS,
- * P_FM3_LEVEL and P_FM4_SUS .. P_FM4_LEVEL (Mini-Tone's voice filter: the FILTER page here) are unused */
+ * P_FM3_LEVEL and P_FM4_SUS, P_FM4_REL (Mini-Tone's voice filter: the FILTER page here) are unused; P_FM4_LEVEL is OUT */
 static const param_desc_t FMT_TD[P_FM4_LEVEL - P_FM1_ATK + 1] = {
     [P_FM1_ATK - P_FM1_ATK] = {"ATK", F_TIME, 0, 127, 0, 0, 0},
     [P_FM1_DEC - P_FM1_ATK] = {"DEC", F_TIME, 0, 127, 0, 0, 0},
@@ -74,6 +74,7 @@ static const param_desc_t FMT_TD[P_FM4_LEVEL - P_FM1_ATK + 1] = {
     [P_FM3_REL - P_FM1_ATK] = {"FT A", F_INT, -64, 63, 0, 0, "ct"},
     [P_FM4_ATK - P_FM1_ATK] = {"FT B1", F_INT, -64, 63, 0, 0, "ct"},
     [P_FM4_DEC - P_FM1_ATK] = {"FT B2", F_INT, -64, 63, 0, 0, "ct"},
+    [P_FM4_LEVEL - P_FM1_ATK] = {"OUT", F_PCT, 0, 127, 127, 0, 0},   /* the patch's output level (127: as it is): the headroom of a chord */
 };
 
 static fmt_slot_t *fmt_slot_of(track_t *t, voice_t *v)
@@ -178,7 +179,7 @@ static void fmt_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     uint32_t alg = (uint32_t)p[P_E0] & 7u, i, rc, ra, rb1, rb2;
     int32_t harm = p[P_E4], hp = harm > 0 ? harm : 0, hn = harm < 0 ? (-harm > 63 ? 63 : -harm) : 0;
     int32_t dtn = p[P_E5], fbi = p[P_E6] << 8, w = p[P_E7] * 258, la, lb, sa, sb, ia1, ib1, ia, ib, dia, dib;
-    int32_t pr, norm, fb1, fb2, adj, dx1, dy1;
+    int32_t pr, norm, fb1, fb2, adj, dx1, dy1, og;
     uint32_t pc, pa, p1, p2, ic, iaa, i1, i2, fon = p[P_FMODE] != 0;
     uflt_t rf;
     if (!S)
@@ -218,6 +219,7 @@ static void fmt_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     ib = S->ib;
     dia = (ia1 - ia) >> CTL_LOG2;
     dib = (ib1 - ib) >> CTL_LOG2;
+    og = clamp(p[P_FM4_LEVEL], 0, 127) * 258;
     norm = NOTH[alg] ? (int32_t)((32767u << 15) / (uint32_t)(32768 + w * (int32_t)NOTH[alg])) : 32767;
     pc = S->ph[0];
     pa = S->ph[1];
@@ -296,7 +298,7 @@ static void fmt_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
         }
         if (fon)
             s = uflt_run(&rf, S->flt.f[0], s);
-        out[i] += voice_amp(s, m, i);                              /* full-scale sines: no << 1 */
+        out[i] += mulq15(voice_amp(s, m, i), og);                  /* full-scale sines: no << 1; og: OUT, after the DRIVE */
     }
     S->ia = ia1;
     S->ib = ib1;
@@ -405,11 +407,15 @@ static uint32_t mt_state_size(uint32_t e)
 
 /* the preset a track just loaded (ui.c apply_preset_to, tests/hostsim.c): its operator slots (the common part of a
  * sound load has set them to TP's defaults) */
+/* OUT's cut per sound (OUT = 127 - cut): a four-note chord at velocity 100 stays under the master limiter's -2 dBFS
+ * (tests/poly_clip.c measures it: POLY_CLIP_WRITE=1 prints the table) */
+static const uint8_t FMT_CUT[NELEM(FMT_PRESETS)] = {0, 65, 54, 71, 61, 63, 52, 32, 70, 64, 48, 0, 71, 60, 76, 76, 65, 37};
 static void mt_track_loaded(track_t *t)
 {
     uint32_t k;
     if (t->eng_req == ENGI_FMTONE) {
         const fmt_x_t *x = &FMT_X[(uint32_t)t->preset % NELEM(FMT_X)];
+        t->p[P_FM4_LEVEL] = (int16_t)(127 - FMT_CUT[(uint32_t)t->preset % NELEM(FMT_X)]);
         for (k = 0; k < 5u; k++) {
             t->p[P_FM1_ATK + k] = x->a[k];
             t->p[P_FM2_ATK + k] = x->b[k];

@@ -40,7 +40,7 @@ static const char *const N_GOL_SUB[] = {"-1 SQR", "-2 SQR", "-1 SINE", "-2 SINE"
 enum { GOL_SAW, GOL_PULSE, GOL_TRI, GOL_SINE, GOL_MORPH };
 enum { GOL_M_OFF, GOL_M_RING, GOL_M_SYNC, GOL_M_RSYNC };
 
-/* the seven controls that are not EDIT's, by operator slot (GOL_MIX1 .. GOL_DRIFT; the others: 0, TP's) */
+/* the eight controls that are not EDIT's, by operator slot (GOL_MIX1 .. GOL_DRIFT, OUT; the others: 0, TP's) */
 static const param_desc_t GOL_TD[P_FM4_LEVEL - P_FM1_ATK + 1] = {
     [GOL_MIX1 - P_FM1_ATK] = {"OSC1", F_PCT, 0, 127, 127, 0, 0},
     [GOL_MIX2 - P_FM1_ATK] = {"OSC2", F_PCT, 0, 127, 0, 0, 0},
@@ -49,6 +49,7 @@ static const param_desc_t GOL_TD[P_FM4_LEVEL - P_FM1_ATK + 1] = {
     [GOL_SUBTYPE - P_FM1_ATK] = {"SUBT", F_ENUM, 0, 7, 0, N_GOL_SUB, 0},
     [GOL_SUB - P_FM1_ATK] = {"SUB", F_PCT, 0, 127, 0, 0, 0},
     [GOL_DRIFT - P_FM1_ATK] = {"DRIFT", F_PCT, 0, 127, 0, 0, 0},
+    [P_FM4_LEVEL - P_FM1_ATK] = {"OUT", F_PCT, 0, 127, 127, 0, 0},   /* the patch's output level (127: as it is): the headroom of a chord */
 };
 static const param_desc_t *gol_tdesc(uint32_t e, uint32_t id)
 {
@@ -196,7 +197,7 @@ static void gol_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     gol_voice_t *s = gol_voice(t, g, v);
     const int16_t *p = t->p;
     uint32_t w1, w2, md, i, st, so, inc1, inc2;
-    int32_t lfo1, ctrl1, x1, x2, xn, xs, fold, drift, df1 = 0, df2 = 0, dcut = 0, pitch2, ring, sync, fon, need2;
+    int32_t lfo1, ctrl1, x1, x2, xn, xs, fold, drift, df1 = 0, df2 = 0, dcut = 0, pitch2, ring, sync, fon, need2, og;
     uflt_t flt;
     if (!s)
         return;
@@ -230,6 +231,7 @@ static void gol_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     x2 = clamp(p[GOL_MIX2], 0, 127) * 258;
     xn = clamp(p[GOL_NOISE], 0, 127) * 258;
     xs = clamp(p[GOL_SUB], 0, 127) * 258;
+    og = clamp(p[P_FM4_LEVEL], 0, 127) * 258;                   /* OUT */
     {   /* FOLD: the gain into the folds, Q12 (the FILTER page off: ENV 2 / LFO > FLT open it) */
         int32_t fq = clamp(p[GOL_FOLD] * 256 + (fon ? 0 : m->cutoff), 0, 127 * 256) >> 8;
         fold = fq ? 4096 + fq * 230 : 0;
@@ -312,7 +314,7 @@ static void gol_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
                 sx = u + (u >> 2);                      /* (x 1.25: about the level it came in at) */
             }
             y = clamp(soft_knee((sx * 9) >> 2, 24000), -32767, 32767);   /* a voice's level (a full oscillator ~0.85 of full scale) */
-            out[i] += voice_amp(fon ? uflt_run(&flt, s->f, y) : y, m, i);
+            out[i] += mulq15(voice_amp(fon ? uflt_run(&flt, s->f, y) : y, m, i), og);   /* OUT after the DRIVE */
         }
         v->ph[0] = ph0;
         v->ph[1] = ph1;
@@ -388,10 +390,14 @@ static const gol_x_t GOL_X[NELEM(GOLANA_PRESETS)] = {
 };
 /* the sound a track just loaded (ui.c apply_preset_to, tests/hostsim.c): its other controls (the common part of a sound
  * load has set them to TP's defaults) */
+/* OUT's cut per sound (OUT = 127 - cut): a four-note chord at velocity 100 stays under the master limiter's -2 dBFS
+ * (tests/poly_clip.c measures it: POLY_CLIP_WRITE=1 prints the table) */
+static const uint8_t GOL_CUT[NELEM(GOLANA_PRESETS)] = {31, 50, 50, 39, 44, 36, 32, 34, 38, 42, 37, 34, 33, 23, 27, 33, 47, 15, 41, 35, 37, 40, 45};
 static void gol_track_loaded(track_t *t)
 {
     if (t->eng_req == ENGI_GOLANA) {
         const gol_x_t *x = &GOL_X[(uint32_t)t->preset % NELEM(GOL_X)];
+        t->p[P_FM4_LEVEL] = (int16_t)(127 - GOL_CUT[(uint32_t)t->preset % NELEM(GOL_X)]);
         t->p[GOL_MIX1] = x->mix1;
         t->p[GOL_MIX2] = x->mix2;
         t->p[GOL_NOISE] = x->noise;

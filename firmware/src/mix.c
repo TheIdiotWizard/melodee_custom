@@ -26,6 +26,9 @@ static volatile uint32_t kb_mask, kb_layer;
 static volatile uint8_t kb_lock;
 #define LIM_T 26000                              /* -2 dBFS: only overs, a chord does not duck a held note (#108) */
 static int32_t lim_env = LIM_T;
+#ifdef MIX_PROBE                                 /* tests/poly_clip.c: the level before the limiter (not in the firmware) */
+static int32_t probe_peak; static uint32_t probe_over, probe_samples;
+#endif
 static int32_t dc_l, dc_r, dce_l, dce_r;
 
 /* DC blocker (~2 Hz), always on: a leaky integrator of the input (Q6 state) subtracted from it.
@@ -50,6 +53,10 @@ static __attribute__((noinline,section(".dsp_text"))) void master_out(int32_t *l
     al = *l < 0 ? -*l : *l;
     ar = *r < 0 ? -*r : *r;
     a = al > ar ? al : ar;
+#ifdef MIX_PROBE
+    if (a > probe_peak) probe_peak = a;
+    probe_over += a > 32767; probe_samples++;
+#endif
     if (a > lim_env)
         lim_env += (a - lim_env) >> 2;
     else if (lim_env > LIM_T)
