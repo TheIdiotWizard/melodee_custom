@@ -238,6 +238,7 @@ static void formant_track_loaded(track_t *t)
 
 static const engine_t ENG_FORMANT = {
     .name = "VOICE",
+    .trim = 9896,                                  /* -10.4 dB: 4 voices at full level stay under the master limiter (poly_clip) */
     .page_title = {"VOWL", "TONE"},
     .edit = {
         {"VOWL", F_INT, 0, 127, 0, 0, 0},

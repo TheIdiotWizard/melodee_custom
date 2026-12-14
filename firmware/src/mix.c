@@ -120,16 +120,23 @@ static uint8_t track_capture_on, master_capture_on;   /* track_capture holds the
 static int32_t track_capture[CTL * NPART];
 #endif
 
+/* the part's level (Q12): its fader and its engine's headroom (engine_t.trim) */
+static inline int32_t track_lvl(const track_t *t)
+{
+    uint32_t k = ENGINES[t->engine]->trim;
+    int32_t l = LEVEL_Q12[t->p[P_LEVEL] & 127];
+    return k ? (int32_t)(((uint32_t)l * k) >> 15) : l;
+}
 typedef struct {
     int16_t level, pan;
-    uint8_t valid;
+    uint8_t valid, eng;
     int32_t lvl, gl, gr;
 } mix_cache_t;
 static mix_cache_t mix_cache[NPART];
 static __attribute__((noinline)) void mix_cache_update(const track_t *t, mix_cache_t *mc)
 {
-    mc->level=t->p[P_LEVEL];mc->pan=t->p[P_PAN];mc->valid=1;
-    mc->lvl=LEVEL_Q12[mc->level & 127];
+    mc->level=t->p[P_LEVEL];mc->pan=t->p[P_PAN];mc->valid=1;mc->eng=t->engine;
+    mc->lvl=track_lvl(t);
     mc->gl=4096-(mc->pan>0?mc->pan*64:0);mc->gr=4096+(mc->pan<0?mc->pan*64:0);
 }
 /* b (the part's sum, +-884000) x lvl (Q12, up to +7.5 dB) / 4096, dithered (dsp.c dith_cut): (b >> 2) * lvl fills 31
@@ -145,7 +152,7 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
 {
     uint32_t send=fx_send_on?fx_send_gain(t):0u;
     int32_t *d=spread_buf;
-    int32_t lvl=LEVEL_Q12[t->p[P_LEVEL] & 127],pan=t->p[P_PAN],s=(t->p[P_SPRD]+1)>>1;
+    int32_t lvl=track_lvl(t),pan=t->p[P_PAN],s=(t->p[P_SPRD]+1)>>1;
     int32_t pa=clamp(pan-s,-64,63),pb=clamp(pan+s,-64,63);
     int32_t gla=4096-(pa>0?pa*64:0),gra=4096+(pa<0?pa*64:0);
     int32_t glb=4096-(pb>0?pb*64:0),grb=4096+(pb<0?pb*64:0);
@@ -239,7 +246,7 @@ static void mix_solo(track_t *t,int32_t *b,uint32_t n)
 }
 static __attribute__((noinline,section(".dsp_text"))) void mix_fx_samples(track_t *t,uint32_t n)
 {
-    uint32_t ti=(uint32_t)(t-trk);int32_t lvl=LEVEL_Q12[t->p[P_LEVEL]&127],pk=t->peak;
+    uint32_t ti=(uint32_t)(t-trk);int32_t lvl=track_lvl(t),pk=t->peak;
     uint32_t send=fx_send_on?fx_send_gain(t):0u;
     int32_t gain=solo_gain[ti],to=!t->p[P_MUTE] && (!track_solo || ((track_solo>>ti)&1u))?32768:0;
     for(uint32_t i=0;i<n;i++){
@@ -353,7 +360,7 @@ static __attribute__((noinline)) void mix_part(track_t *t,uint32_t n)
             if(spread_on)mix_spread(t,part_buf,n);
             else{
             mix_cache_t *mc=&mix_cache[(uint32_t)(t-trk)];
-            if(!mc->valid || mc->level!=t->p[P_LEVEL] || mc->pan!=t->p[P_PAN])mix_cache_update(t,mc);
+            if(!mc->valid || mc->level!=t->p[P_LEVEL] || mc->pan!=t->p[P_PAN] || mc->eng!=t->engine)mix_cache_update(t,mc);
             void (*volatile mix)(track_t *,int32_t *,uint32_t,const mix_cache_t *)=mix_mono_samples;
             mix(t,part_buf,n,mc);
             }

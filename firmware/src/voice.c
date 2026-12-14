@@ -105,7 +105,12 @@ static uint32_t trk_nvoice(const track_t *t)
 {
     const engine_t *e = ENGINES[t->engine];
     uint32_t c = e->cap ? e->cap(t) : e->poly;
-    return !c ? NPOLY : c < NVOICE ? c : NVOICE;
+    c = !c ? NPOLY : c < NVOICE ? c : NVOICE;
+#if MELODEE_M2K_ENGINES
+    if (!e->oneshot && c > TRK_VOICES)                  /* at most four voices a track (the drum's lanes aside) */
+        c = TRK_VOICES;
+#endif
+    return c;
 }
 
 /* the part's voice mode: P_VOICE, POLY for an engine of hits (engine_t.oneshot: DRUM) */

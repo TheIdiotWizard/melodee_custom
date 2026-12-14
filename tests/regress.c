@@ -616,6 +616,15 @@ static int chk_cap_mode_budget(char *msg, uint32_t n)
     return !bad;
 }
 
+/* the budget units a full chord takes (voices_busy: 2 a voice of up to NPOLY): a track's cap in the shipping engine set,
+ * else the whole budget */
+#if MELODEE_M2K_ENGINES
+#define CHORD_VOICES (2u * TRK_VOICES)
+#define TRK_VOICES_TEST TRK_VOICES
+#else
+#define CHORD_VOICES NVOICE
+#define TRK_VOICES_TEST 7u
+#endif
 /* A live mode change can leave an old chord in slots above the new lead. */
 static int chk_mode_budget(char *msg, uint32_t n)
 {
@@ -634,7 +643,7 @@ static int chk_mode_budget(char *msg, uint32_t n)
                 trk_note_on(&trk[0], 48, 100);
             else
                 for (i = 0; i < NVOICE; i++) trk_note_on(&trk[0], 48u + 2u * i, 100);
-            bad += voices_busy() != NVOICE;
+            bad += voices_busy() != CHORD_VOICES;
             trk[0].p[P_VOICE] = (int16_t)mode;
             for (p = 1; p < NPART; p++) {
                 trk_note_on(&trk[p], 72u + p, 100);
@@ -728,8 +737,8 @@ static int chk_mode_release(char *msg, uint32_t n)
     return !bad;
 }
 
-/* a stolen voice fades: plain sines (filter open, no sends) on 3 parts; part 1 holds 7 notes, part 2 one,
- * then parts 2 and 3 take voices in turn. The largest sample step in the 2 blocks of each take must stay
+/* a stolen voice fades: plain sines (filter open, no sends) on 3 parts; part 1 holds a full chord (the voice cap), part 2 one,
+ * then parts 2 and 3 take voices in turn, a quarter second apart. The largest sample step in the 2 blocks of each take must stay
  * within 1.5 x the largest one in the 0.25 s before it (a hard cut is several times larger) */
 static int chk_steal_fade(char *msg, uint32_t n)
 {
@@ -745,12 +754,12 @@ static int chk_steal_fade(char *msg, uint32_t n)
     for (f = 0; f < frames; f += CTL) {
         uint32_t ms = f * 1000u / FS, k0 = voice_kills;
         if (f == 0)
-            for (i = 0; i < 7u; i++)
+            for (i = 0; i < TRK_VOICES_TEST && i < 7u; i++)
                 trk_note_on(&trk[0], N1[i], 90);
         if (f == at(0.5))
             trk_note_on(&trk[1], 74, 90);
-        if (ms >= 1000u && f % (FS / 2u) < CTL && ms < 3500u)
-            trk_note_on(&trk[ms / 500u % 2u ? 1u : 2u], 76u + ms / 250u, 90);
+        if (ms >= 1000u && f % (FS / 4u) < CTL && ms < 3500u)
+            trk_note_on(&trk[ms / 250u % 2u ? 1u : 2u], 76u + ms / 250u, 90);
         blk();
         if (voice_kills != k0 && nev < 8u)
             ev[nev++] = f;

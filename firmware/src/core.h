@@ -15,6 +15,7 @@
 
 /* ------------------------------------------------------------ sizes --- */
 #define NVOICE 16                /* voice slots per part (FM6 plays Dexed's 16) */
+#define TRK_VOICES 4              /* voices a track may sound (POLY, UNISON) in the shipping engine set; the drum's lanes aside */
 #define NPOLY 8                  /* the voices of an engine without its own cap (its per-voice state: engines.c eng_state) */
 #define NPART 4                  /* synth parts: tracks 1..4 */
 #ifndef VBUDGET
@@ -427,6 +428,7 @@ typedef struct {                 /* an engine (engines.c ENGINES[]; the eng_*.c 
                                   * no phases over a retrigger, spreads none for UNISON, renders at SUS 0 */
     uint8_t keep;                /* bit k: s[k] is kept when a sounding voice is retriggered (filters) */
     uint8_t oneshot;             /* 1 = hits (DRUM): always POLY, no glide; amp ends its voices (eng_drum.c) */
+    uint16_t trim;               /* the engine's output level, Q15 (0 = unity): its voices' sum, at the voice cap, stays under the master limiter (the engine's headroom; tests/poly_clip.c measures it) */
     void (*note_on)(struct track *t, voice_t *v);
     void (*render)(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m);
     /* optional (0 = none): the voice amplitude instead of the ADSR curve, once per control tick;

@@ -339,6 +339,7 @@ static const preset_t M2K_WAV_PRESETS[] = {
 static uint32_t m2k_ens_units(const track_t *t) { (void)t; return 3u; }
 static const engine_t ENG_M2K_ENS = {
     .name = "ENS",
+    .trim = 28540,                                  /* -1.2 dB: 4 voices at full level stay under the master limiter (poly_clip) */
     .page_title = {"CHORD", "CHORUS"},
     .edit = {M2K_PCH("PCH2"), M2K_PCH("PCH3"), M2K_PCH("PCH4"), M2K_P("WAVE"), M2K_PD("PW", 64), M2K_PD("CHRL", 80),
              M2K_PD("CHRW", 64), M2K_BI("TUNE")},
@@ -349,6 +350,7 @@ static const engine_t ENG_M2K_ENS = {
 };
 static const engine_t ENG_M2K_WAV = {
     .name = "WAV",
+    .trim = 21400,                                  /* -3.7 dB: 4 voices at full level stay under the master limiter (poly_clip) */
     .page_title = {"WAVE", "SHAPE"},
     .edit = {{"WAVE", F_INT, 0, 127, 26, N_M2K_WAVE, 0}, M2K_BI("SCAN"), M2K_PD("STIM", 60), M2K_P("SYNC"), M2K_P("BITS"),
              M2K_BI("DTUN"), M2K_P("MIX2"), M2K_P("STEP")},

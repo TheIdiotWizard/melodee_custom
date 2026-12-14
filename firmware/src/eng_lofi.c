@@ -221,6 +221,7 @@ static const preset_t LOFI_PRESETS[] = {
 
 static const engine_t ENG_LOFI = {
     .name = "LOFI",
+    .trim = 11233,                                  /* -9.3 dB: 4 voices at full level stay under the master limiter (poly_clip) */
     .page_title = {"CHIP", "MOTN"},
     .edit = {
         {"CHIP", F_ENUM, 0, 4, 0, N_CHIP, 0},

@@ -253,6 +253,7 @@ static const preset_t NOISE_PRESETS[] = {
 
 static const engine_t ENG_NOISE = {
     .name = "NOISE",
+    .trim = 22150,                                  /* -3.4 dB: 4 voices at full level stay under the master limiter (poly_clip) */
     .page_title = {"SRC", "MOVE"},
     .edit = {
         {"MODE", F_ENUM, 0, 3, 0, N_NOISE_MODE, 0},

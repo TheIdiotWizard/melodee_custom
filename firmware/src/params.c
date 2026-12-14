@@ -711,11 +711,11 @@ static const page_t PAGES[] = {
     /* Mini-Tone's FMTONE's own (eng_mt.c: its operator slots) */
     /* GOLANA's own (eng_golana.c: its operator slots) */
     {"MIXER", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_REL}, ENGI_GOLANA},
-    {"SUB/DRIFT", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM2_ATK, P_FM2_DEC, P_FM2_SUS, P_FM4_LEVEL}, ENGI_GOLANA},
+    {"SUB/DRIFT", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM2_ATK, P_FM2_DEC, P_FM2_SUS, 0xFF}, ENGI_GOLANA},
     {"A ENV", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_LEVEL}, ENGI_FMTONE},
     {"B ENV", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM2_ATK, P_FM2_DEC, P_FM2_SUS, P_FM2_LEVEL}, ENGI_FMTONE},
     {"DEL TRK", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM1_REL, P_FM2_REL, P_FM3_ATK, P_FM3_DEC}, ENGI_FMTONE},
-    {"FINE", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM3_REL, P_FM4_ATK, P_FM4_DEC, P_FM4_LEVEL}, ENGI_FMTONE},
+    {"FINE", FAM_EDIT, SC_TRACK, GR_NONE, {P_FM3_REL, P_FM4_ATK, P_FM4_DEC, 0xFF}, ENGI_FMTONE},
 #endif
     {"DRUM LANE",FAM_EDIT,SC_DRUM,GR_NONE,{0,10,11,12}},      /* DRM: LANE MODEL TUNE DECAY (ui_draw.c, ui_input.c) */
     {"DRUM LANE 2",FAM_EDIT,SC_DRUM,GR_NONE,{0,13,14,15}},    /* .. the model's next knobs (11 + j: stored knob j) */
