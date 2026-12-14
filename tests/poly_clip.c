@@ -13,9 +13,8 @@
  *   over    share of samples before the limiter above full scale, %
  *   rail    share of output samples at or above 30000 (the soft clip's knee), %
  *   voices  the most voices sounding
- * Each engine sets its own output level (engine_t.trim) so its presets pass the gate (every engine but the drum, whose
- * lanes keep their own levels): CHORD under CHORD_MAX before the limiter, FULL needing at most FULL_GR dB of limiting, no
- * more voices than the cap. Exit 1 on a gate failure or a crash. A preset is also listed (CLIPS) when FULL needs more
+ * Each engine sets its own output level (engine_t.trim) so its presets pass the gate (every engine): CHORD under CHORD_MAX before the limiter, FULL needing at most FULL_GR dB of limiting, no
+ * more voices than the cap (the drum's lanes aside). Exit 1 on a gate failure or a crash. A preset is also listed (CLIPS) when FULL needs more
  * than 3 dB of limiting or more than 1 % of its output sits on the rail. */
 #define MIX_PROBE 1
 #define main hostsim_main
@@ -147,12 +146,11 @@ int main(int argc, char **argv)
         if (a->m.pre > hi) hi = a->m.pre;
         printf("%-8s %02u %-18s | %+5.1f | %+5.1f %4.1f | %+5.1f %4.1f %4.1f%% %4.1f%% %u %s\n", ENGINES[a->e]->name, a->pi, nm, a->m.pre, b->m.pre,
                b->m.gr, c->m.pre, c->m.gr, c->m.over, c->m.rail, c->m.voices, flag ? "<< CLIPS" : "");
-        /* the gate (every engine but the drum, whose lanes are its own): a four-note chord stays under the limiter, the
+        /* the gate (every engine; the drum's lanes may sound together): a four-note chord stays under the limiter, the
          * most the voice cap allows needs FULL_GR dB of it at most, and no voice count above the cap sounds */
-        if (ENGINES[a->e]->oneshot) continue;
         if (b->m.pre > CHORD_MAX) { printf("GATE: %s %02u %s: a 4-note chord peaks %+.1f dBFS before the limiter (limit %.1f)\n", ENGINES[a->e]->name, a->pi, nm, b->m.pre, CHORD_MAX); gate++; }
         if (c->m.gr > FULL_GR) { printf("GATE: %s %02u %s: the full voice count at full velocity needs %.1f dB of limiting (limit %.1f)\n", ENGINES[a->e]->name, a->pi, nm, c->m.gr, FULL_GR); gate++; }
-        if (c->m.voices > TRK_VOICES) { printf("GATE: %s %02u %s: %u voices sound on one track (cap %u)\n", ENGINES[a->e]->name, a->pi, nm, c->m.voices, (unsigned)TRK_VOICES); gate++; }
+        if (!ENGINES[a->e]->oneshot && c->m.voices > TRK_VOICES) { printf("GATE: %s %02u %s: %u voices sound on one track (cap %u)\n", ENGINES[a->e]->name, a->pi, nm, c->m.voices, (unsigned)TRK_VOICES); gate++; }
     }
     if (f) fclose(f);
     printf("single voice peaks %+.1f .. %+.1f dBFS across the presets listed\n", lo, hi);

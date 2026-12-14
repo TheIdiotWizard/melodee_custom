@@ -552,6 +552,7 @@ static uint32_t drum_units(const track_t *t) { (void)t; return 4u; }
 
 static const engine_t ENG_DRUM = {
     .name = "DRM",
+    .trim = 22150,                                  /* -3.4 dB: four hits at full level stay under the master limiter (poly_clip) */
     .page_title = {"KIT", "-"},
     .edit = {
         {"TUNE", F_SEMI, -12, 12, 0, 0, 0},
