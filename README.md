@@ -29,7 +29,7 @@ Current release: **[Melodee Custom 1.3.6](https://github.com/TheIdiotWizard/melo
   HP / notch, CUT, RES; CC 74 / 71).
 - **DRM (1.3.6):** the DRUM engine is replaced by **DRM**, [Hortator](https://github.com/DeadActive/hortator)'s
   drum models on DRUM's eight lanes: 29 models (Machinedrum-style TRX and EFM voices, Plaits' drums, SKIN, FM), each
-  lane its own model and knobs, ten kits (SUB, HOUSE, MD EFM, TECHNO, PI KIT, MD MIX, PI HAND, LO-FI, GND, PI METAL). The
+  lane its own model and knobs, ten kits (SUB, HOUSE, MD EFM, TECHNO, FORGE, RUST, HAND, LO-FI, MICRO, GLITCH). The
   808, 909, SID, CR78 and FM kits are gone; songs that used them load on the nearest DRM kit.
 - **PULS (1.3.6):** MONO2K's SWAV-PUL pulse machine (unison, two sine subs, a swept pulse width), between SAW and ENS.
 - **FILTER M2K (1.3.7):** MONO2K's chain (DIST into a resonant, clipping, note-following filter) as a FILTER mode, with

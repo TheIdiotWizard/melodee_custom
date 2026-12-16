@@ -137,30 +137,6 @@ typedef struct {                        /* CYEFM (dm_efmm.c) */
     uint32_t pc[4], pm[4], wc[4], wm[4], ea, da, ih, di;
     int32_t yp[4], bq, gk, s1, s2, lvl;
 } cyefm_t;
-/* P-I and GND (dm_pi.c, dm_gnd.c) */
-typedef struct { int32_t a1, a2, a3, k; } dsvf_t;   /* dm_dsp.c: SVF with LP / BP / HP */
-#define PI_NM 8
-typedef struct {
-    int32_t y1[PI_NM], y2[PI_NM];       /* the modes' states (Q24) */
-    int32_t amp[PI_NM];                 /* their gains (Q24) */
-    uint32_t r[PI_NM];                  /* their per-sample decay (Q30) */
-    uint32_t inc[PI_NM];                /* their phase increments */
-    uint32_t inc0;                      /* the body's, before the glide */
-    int32_t exc, cx;                    /* the mallet's envelope and its factor (Q24) */
-    int32_t hard, rvol, nenv, cr, cpn, penv, tens, ag, au, wash, clsn, xenv, glen, grns, ce, e;
-    uint32_t grab, dec_smp;             /* the hand stops the cymbal after grab samples */
-    int32_t ic[4];                      /* the filters' states */
-    dsvf_t f1, f2;
-    uint8_t kind, nm, held;
-} pimod_t;
-typedef struct {
-    uint32_t ph, inc;
-    int32_t aenv, ca, penv, cp, ramp;
-    uint32_t up, dn;
-    int32_t uval, dval;
-    uint8_t kind;
-} gnd_t;
-
 typedef union {
     int32_t raw[2];
     scrak_t sc;
@@ -184,11 +160,10 @@ typedef union {
     cbefm_t cbe;
     hhefm_t hhe;
     cyefm_t cye;
-    pimod_t pm;                      /* the P-I machines (dm_pi.c) */
-    gnd_t gd;                        /* the GND machines (dm_gnd.c) */
     memb_body_t mb;                  /* SKIN (dm_memb.c; Melodee: in the voice, kept through a restrike) */
 } dm_state_t;
 
+typedef struct { int32_t a1, a2, a3, k; } dsvf_t;   /* dm_dsp.c: SVF with LP / BP / HP */
 typedef struct {                 /* one drum voice; the fields' meaning is the model's (Hortator's dvoice_t, no sample) */
     uint8_t active, vel;
     uint32_t age;                /* hit order (noise seeds) */

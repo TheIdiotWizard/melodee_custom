@@ -252,7 +252,7 @@ static void drum_pads(void)
     midi_event(0x90, 0, MPC_PAD_NOTES[0][0], 100);
     midi_event(0x90, 0, MPC_PAD_NOTES[0][1], 119);
     assert(midi_owners[0] == 2u && midi_note_held(&trk[0], 36) && midi_note_held(&trk[0], 38));
-    apply_preset_to(&trk[0], DRMK_PIKIT); trk[0].mpc_octave = -3;
+    apply_preset_to(&trk[0], DRMK_FORGE); trk[0].mpc_octave = -3;
     midi_event(0x80, 0, MPC_PAD_NOTES[0][0], 0);
     assert(midi_owners[0] == 1u && !midi_note_held(&trk[0], 36) && midi_note_held(&trk[0], 38));
     midi_event(0x80, 0, MPC_PAD_NOTES[0][1], 0);

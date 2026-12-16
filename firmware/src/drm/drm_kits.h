@@ -5,7 +5,7 @@
  * every lane sits where the 808 kit's did (tests/drm_test.c checks them). The presets' order is the kits' (stored:
  * append only). SUB and HOUSE take the 808's and 909's places, MD EFM the FM kit's, LO-FI the CR78's and SID's
  * (drm_upgrade). */
-enum { DRMK_SUB, DRMK_HOUSE, DRMK_EFM, DRMK_TECHNO, DRMK_PIKIT, DRMK_MDMIX, DRMK_PIHAND, DRMK_LOFI, DRMK_GND, DRMK_PIMETAL };
+enum { DRMK_SUB, DRMK_HOUSE, DRMK_EFM, DRMK_TECHNO, DRMK_FORGE, DRMK_RUST, DRMK_HAND, DRMK_LOFI, DRMK_MICRO, DRMK_GLITCH };
 #define L(m, a, b, c, d, e, f, g, lv) {DM_##m, {a, b, c, d, e, f, g}, lv}
 static const drm_lane_def_t DRM_KITS[][DV_NLANE] = {
     [DRMK_SUB] = {          /* deep and round, after the 808: a long low kick, a bright snare, a cowbell */
@@ -32,23 +32,23 @@ static const drm_lane_def_t DRM_KITS[][DV_NLANE] = {
         L(METAL, 0, 75, 80, 40, 0, 0, 0, 115),     L(SKIN, 0, 60, 64, 20, 40, 30, 24, 125),
         L(CLTRX, 0, 40, 0, 0, 64, 40, 0, 86),     L(CYTRX, 0, 70, 127, 93, 107, 127, 0, 118),
     },
-    [DRMK_PIKIT] = {          /* Ravel's PI KIT: a struck head, a snare with wires, maracas, hats and a ride, a tom, a wood rim */
-        L(BDPI, 0, 64, 64, 40, 40, 30, 0, 125), L(SDPI, 0, 50, 64, 20, 30, 80, 50, 127),
-        L(MAPI, 0, 30, 80, 30, 64, 64, 0, 110), L(HHPI, 0, 25, 30, 64, 64, 30, 20, 88),
-        L(HHPI, 0, 70, 30, 80, 64, 30, 127, 105), L(MTPI, 0, 64, 64, 40, 64, 20, 64, 120),
-        L(RSPI, 0, 40, 80, 40, 40, 50, 0, 100), L(RCPI, 0, 100, 40, 80, 64, 30, 127, 100),
+    [DRMK_FORGE] = {        /* industrial: a dirty distorted kick, an FM crack, hiss, a bent metal head, an anvil */
+        L(B2TRX, -5, 80, 40, 40, 30, 110, 100, 118), L(CRACK, 0, 60, 110, 90, 0, 0, 0, 127),
+        L(CPEFM, 24, 45, 91, 30, 110, 60, 80, 118),  L(HISS, 5, 20, 100, 100, 0, 0, 0, 127),
+        L(METAL, 0, 90, 60, 110, 0, 0, 0, 102),      L(SKIN, -5, 90, 90, 90, 100, 110, 80, 125),
+        L(RSEFM, 1, 30, 60, 40, 90, 60, 59, 100),    L(CBEFM, -5, 100, 92, 120, 90, 112, 80, 115),
     },
-    [DRMK_MDMIX] = {          /* Ravel's MD MIX: a TRX kick and clap, a P-I snare, an EFM hat, a TRX open hat, a P-I tom and metal bar */
-        L(BDTRX, -7, 100, 30, 40, 8, 6, 10, 125), L(SDPI, 0, 50, 64, 30, 30, 80, 50, 127),
-        L(CPTRX, 10, 100, 56, 7, 43, 56, 0, 127), L(HHEFM, -2, 30, 0, 0, 3, 12, 26, 127),
-        L(OHTRX, 0, 61, 57, 8, 127, 0, 0, 100), L(MTPI, -5, 70, 64, 40, 64, 20, 64, 120),
-        L(RSTRX, -4, 10, 0, 0, 0, 0, 0, 100), L(MLPI, 0, 80, 64, 20, 0, 0, 0, 110),
+    [DRMK_RUST] = {         /* power noise: an FM kick, a noisy snare, hard clap, tremolo hats, a clanging FM bell */
+        L(PUNCH, 0, 70, 80, 120, 0, 0, 0, 127),     L(SDEFM, -6, 70, 90, 90, 60, 40, 60, 99),
+        L(CPTRX, 10, 90, 90, 127, 80, 30, 0, 99),  L(HHEFM, 0, 30, 100, 90, 60, 40, 60, 103),
+        L(CYEFM, -2, 90, 110, 80, 100, 100, 86, 97), L(TMEFM, 5, 90, 62, 36, 120, 40, 45, 113),
+        L(RSTRX, -4, 30, 127, 0, 0, 0, 0, 93),     L(FM, 0, 70, 110, 9, 60, 30, 100, 116),
     },
-    [DRMK_PIHAND] = {         /* hand percussion from physical models: a big skin, a wood block, maracas, a tom, a bar */
-        L(MTPI, -12, 90, 70, 30, 64, 30, 90, 125), L(RSPI, 5, 30, 100, 40, 40, 50, 0, 110),
-        L(MAPI, 0, 25, 90, 20, 64, 90, 0, 110), L(MAPI, 5, 15, 70, 15, 40, 64, 0, 110),
-        L(MAPI, 2, 60, 50, 50, 64, 40, 0, 105), L(MTPI, 3, 50, 64, 40, 64, 20, 64, 120),
-        L(RSPI, -5, 20, 90, 60, 0, 0, 0, 80), L(MLPI, 7, 100, 64, 20, 0, 0, 0, 100),
+    [DRMK_HAND] = {         /* hand percussion, no snare: a big skin, congas, claves, shakers, a bell */
+        L(SKIN, -10, 80, 40, 20, 30, 40, 30, 123),  L(CGTRX, 11, 40, 30, 29, 80, 40, 107, 127),
+        L(CLTRX, 0, 64, 0, 0, 64, 0, 0, 105),       L(SHTRX, 0, 40, 0, 0, 0, 64, 64, 120),
+        L(SHTRX, 0, 90, 40, 0, 40, 64, 64, 113),    L(CGTRX, 0, 50, 30, 29, 105, 0, 0, 127),
+        L(CLTRX, 7, 40, 64, 40, 64, 20, 0, 66),    L(CBTRX, 5, 40, 127, 127, 40, 0, 105, 123),
     },
     [DRMK_LOFI] = {         /* dusty: a dirty short kick, a clipped low snare, dark hats */
         L(B2TRX, -2, 60, 30, 10, 10, 60, 30, 127),  L(SDTRX, -3, 25, 80, 0, 20, 40, 110, 127),
@@ -56,17 +56,17 @@ static const drm_lane_def_t DRM_KITS[][DV_NLANE] = {
         L(OHTRX, 0, 55, 57, 0, 70, 0, 0, 98),      L(CGTRX, 0, 30, 30, 29, 105, 60, 107, 127),
         L(RSTRX, -4, 10, 60, 0, 0, 0, 0, 98),      L(CLTRX, 0, 50, 0, 0, 64, 0, 0, 114),
     },
-    [DRMK_GND] = {           /* the plainest voices: a falling sine, bursts of noise, clicks (Ravel's GND machines) */
-        L(SNGND, -17, 60, 60, 40, 0, 0, 0, 125), L(NSGND, 0, 45, 0, 0, 0, 0, 0, 110),
-        L(NSGND, 0, 28, 0, 0, 0, 0, 0, 100), L(NSGND, 0, 8, 0, 0, 0, 0, 0, 90),
-        L(NSGND, 0, 40, 0, 0, 0, 0, 0, 85), L(SNGND, -8, 50, 30, 40, 0, 0, 0, 125),
-        L(IMGND, 0, 0, 4, 127, 6, 90, 0, 100), L(SNGND, 12, 90, 0, 40, 0, 0, 0, 110),
+    [DRMK_MICRO] = {        /* minimal: short clipped kick, clicks, tight hats, tuned FM */
+        L(BDTRX, -2, 55, 20, 20, 40, 5, 90, 127),   L(RSEFM, 3, 20, 30, 40, 60, 30, 40, 127),
+        L(CPEFM, 24, 20, 60, 15, 40, 36, 90, 127),  L(CHTRX, 5, 3, 0, 60, 127, 40, 0, 126),
+        L(SHTRX, 0, 30, 0, 0, 0, 90, 90, 119),      L(FM, 0, 30, 40, 4, 30, 20, 0, 127),
+        L(CLTRX, 12, 20, 0, 60, 64, 90, 0, 66),    L(FM, 12, 40, 50, 11, 60, 0, 40, 127),
     },
-    [DRMK_PIMETAL] = {        /* metal and wood: a bar for a kick, a ringing snare, a crash for the open hat, a ride */
-        L(MLPI, -19, 70, 64, 60, 0, 0, 0, 125), L(SDPI, 0, 40, 100, 100, 30, 60, 60, 125),
-        L(RSPI, 7, 20, 100, 70, 70, 40, 0, 110), L(HHPI, 3, 30, 60, 90, 90, 40, 20, 88),
-        L(CCPI, 0, 60, 80, 60, 70, 20, 127, 100), L(MLPI, -7, 60, 64, 30, 0, 0, 0, 120),
-        L(RSPI, 5, 15, 110, 80, 0, 0, 0, 100), L(RCPI, 2, 120, 60, 100, 80, 30, 127, 100),
+    [DRMK_GLITCH] = {       /* IDM: FM everywhere, tremolo hats, metallic noise */
+        L(PUNCH, 0, 40, 50, 100, 0, 0, 0, 127),     L(CRACK, 3, 40, 100, 40, 0, 0, 0, 127),
+        L(CPEFM, 24, 30, 91, 20, 100, 80, 61, 127), L(HHEFM, 4, 15, 127, 110, 60, 90, 40, 127),
+        L(METAL, 7, 60, 100, 90, 0, 0, 0, 127),     L(FM, -5, 50, 100, 6, 40, 80, 90, 127),
+        L(RSEFM, 8, 10, 90, 60, 70, 80, 30, 123),   L(FM, 12, 60, 90, 13, 80, 0, 60, 127),
     },
 };
 #undef L
@@ -76,11 +76,11 @@ static const preset_t DRUM_PRESETS[] = {
     {"HOUSE", {0, 64, 100, 0, 0, 0, 0, 0}, {0, 100, 127, 100}, 0, 0},
     {"MD EFM", {0, 64, 100, 0, 0, 0, 0, 0}, {0, 100, 127, 100}, 0, 0},
     {"TECHNO", {0, 64, 100, 0, 0, 0, 0, 0}, {0, 100, 127, 100}, 0, 0},
-    {"PI KIT", {0, 64, 100, 0, 0, 0, 0, 0}, {0, 100, 127, 100}, 0, 0},
-    {"MD MIX", {0, 64, 100, 0, 0, 0, 0, 0}, {0, 100, 127, 100}, 0, 0},
-    {"PI HAND", {0, 64, 100, 0, 0, 0, 0, 0}, {0, 100, 127, 100}, 0, 0},
+    {"FORGE", {0, 64, 100, 20, 0, 0, 0, 0}, {0, 100, 127, 100}, 0, 0},
+    {"RUST", {0, 64, 100, 40, 0, 0, 0, 0}, {0, 100, 127, 100}, 0, 0},
+    {"HAND", {0, 64, 100, 0, 0, 0, 0, 0}, {0, 100, 127, 100}, 0, 0},
     {"LO-FI", {0, 64, 80, 10, 0, 0, 0, 0}, {0, 100, 127, 100}, 0, 0},
-    {"GND", {0, 64, 100, 0, 0, 0, 0, 0}, {0, 100, 127, 100}, 0, 0},
-    {"PI METAL", {0, 64, 100, 0, 0, 0, 0, 0}, {0, 100, 127, 100}, 0, 0},
+    {"MICRO", {0, 64, 100, 0, 0, 0, 0, 0}, {0, 100, 127, 100}, 0, 0},
+    {"GLITCH", {0, 64, 100, 0, 0, 0, 0, 0}, {0, 100, 127, 100}, 0, 0},
 };
 _Static_assert(sizeof DRM_KITS / sizeof DRM_KITS[0] == sizeof DRUM_PRESETS / sizeof DRUM_PRESETS[0], "a kit a preset");
