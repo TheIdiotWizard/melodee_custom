@@ -20,7 +20,7 @@ FUNCS = ["phase_render", "sid_render", "cz_native_render", "cz_native_wave", "fp
          "trio_render", "trio_pass", "wheel_render", "wheel_block",
          "phys_render", "drum_render", "noise_render", "fm6_render", "m2k_render", "m2k_pul", "m2k_ens_post", "fmt_render", "dual_render", "a4_render", "uflt_coef", "p5_samples", "p5_mod_samples", "px_modal_block", "px_modal_run", "px_memb_block",
          "px_string_excite", "px_string_run", "px_symp_run",
-         "kboom_render", "kpunc_render", "ssnap_render", "scrak_render", "hh_render", "memb_render", "fm_render",   # DRM (drm/)
+         "kboom_render", "kpunc_render", "ssnap_render", "scrak_render", "hh_render", "memb_render",   # DRM (drm/)
          "ktrx_render", "sdtrx_render", "b2trx_render", "xt_render", "cltrx_render", "rstrx_render", "cptrx_render",
          "matrx_render", "cbtrx_render", "trxm_render", "bdefm_render", "sdefm_render", "cpefm_render", "rsefm_render",
          "cbefm_render", "hhefm_render", "cyefm_render",
