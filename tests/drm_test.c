@@ -81,23 +81,23 @@ int main(int argc, char **argv)
     static const int32_t REF[DV_NLANE][2] = {{47590, 15754}, {45148, 5250}, {41040, 4326}, {47226, 2632},
                                             {38442, 3761}, {41776, 8043}, {36768, 1431}, {35434, 6156}};
     uint32_t m, l, k;
-    check("engine 10 is DRM, ten kits, 41 models with a name and a TUNE and DECAY first",
-          !strcmp(ENGINES[ENGI_DRUM]->name, "DRM") && ENGINES[ENGI_DRUM]->npresets == 10u && DM_N == 41 &&
-          !strcmp(DMODELS[DM_BDTRX].edit[0].label, "TUNE") && !strcmp(DMODELS[DM_FM].edit[1].label, "DECAY"));
-    {   /* the MODEL list steps by family: every model once; 13 TRX, 8 EFM and FM, 9 P-I, 3 GND, then the rest */
+    check("engine 10 is DRM, ten kits, 41 model numbers (40 listed) with a name and a TUNE and DECAY first",
+          !strcmp(ENGINES[ENGI_DRUM]->name, "DRM") && ENGINES[ENGI_DRUM]->npresets == 10u && DM_N == 41 && DM_LISTED == 40 &&
+          !strcmp(DMODELS[DM_BDTRX].edit[0].label, "TUNE") && !strcmp(DMODELS[DM_TMEFM].edit[1].label, "DECAY"));
+    {   /* the MODEL list steps by family: every model once; 13 TRX, 8 EFM, 9 P-I, 3 GND, then the rest */
         uint8_t seen[DM_N] = {0};
         int perm = 1, fam = 1;
-        static const struct { uint32_t n; const char *suf; } F[] = {{13, "TRX"}, {8, "EFM"}, {1, "FM"}, {9, "PI"}, {3, "GND"}};
+        static const struct { uint32_t n; const char *suf; } F[] = {{13, "TRX"}, {8, "EFM"}, {9, "PI"}, {3, "GND"}};
         uint32_t pos = 0, f;
-        for (m = 0; m < DM_N; m++)
+        for (m = 0; m < DM_LISTED; m++)
             perm &= DM_ORDER[m] < DM_N && !seen[DM_ORDER[m]]++ && drm_model_pos(DM_ORDER[m]) == m;
-        for (f = 0; f < 5u; f++)
+        for (f = 0; f < 4u; f++)
             for (uint32_t i = 0; i < F[f].n; i++, pos++) {
                 const char *nm = N_DRM_MODEL[DM_ORDER[pos]];
                 size_t n = strlen(nm), k = strlen(F[f].suf);
                 fam &= n >= k && !strcmp(nm + n - k, F[f].suf);
             }
-        check("MODEL steps through every model once: 13 TRX, 8 EFM, FM, 9 P-I, 3 GND, then the rest", perm && fam);
+        check("MODEL steps through every model once: 13 TRX, 8 EFM, 9 P-I, 3 GND, then the rest", perm && fam);
     }
     {   /* every model alone, on the KICK lane at its defaults */
         int sounds = 1, under = 1, ends = 1, same = 1, again = 1;
@@ -178,7 +178,7 @@ int main(int argc, char **argv)
                 drum_patch_t back;
                 drum_patch_pack(b, &d);
                 ok &= drum_patch_valid(&d) && drum_patch_unpack(&back, b) && !memcmp(&back, &d, sizeof d);
-                all &= drm_model(&d, l) == m;
+                all &= drm_model(&d, l) == (m == DM_FM_GONE ? (uint32_t)DM_TMEFM : m);   /* the retired FM plays as TMEFM */
             }
         check("a kit is a valid DRUM record, its wire bytes read back exactly", ok);
         check("every model on every lane, every stored knob at its ends, read back", all);

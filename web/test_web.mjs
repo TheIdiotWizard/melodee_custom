@@ -527,7 +527,7 @@ function mockTables() {
        wh.presets.map((p) => p.name).join() === "FULL ORGAN,JAZZ PERC,GOSPEL,SOFT FLUTE,ROCK DRIVE",
        "editor: WHEEL restored as engine 7 (REG SUB BODY TOP PERC CLICK DRV ROTR), its five organs");
     ok(dr.name === "DRM" && dr.edit.map((d) => d.label).join() === "TUNE,DECY,ACC,DRV,-,-,-,-" &&
-       dr.presets.map((p) => p.name).join() === "SUB,HOUSE,MD EFM,TECHNO,FORGE,RUST,HAND,LO-FI,MICRO,GLITCH",
+       dr.presets.map((p) => p.name).join() === "SUB,HOUSE,MD EFM,TECHNO,PI KIT,MD MIX,PI HAND,LO-FI,GND,PI METAL",
        "editor: DRM engine 10 (TUNE DECY ACC DRV), its ten kits");
   }
   const dj = join(HERE, "../build/host/desc.json");

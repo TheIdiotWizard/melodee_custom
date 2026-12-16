@@ -52,7 +52,6 @@ typedef struct {
 #include "drm/dm_snare_plaits.c"  /* SNAP CRACK */
 #include "drm/dm_metal_plaits.c"  /* METAL HISS */
 #include "drm/dm_memb.c"          /* SKIN: a struck drum head (PHYS's modal core) */
-#include "drm/dm_fm.c"            /* FM: 2-operator FM percussion */
 #include "drm/dm_ktrx.c"          /* BDTRX */
 #include "drm/dm_sdtrx.c"         /* SDTRX */
 #include "drm/dm_xttrx.c"         /* TMTRX CGTRX */
@@ -72,13 +71,13 @@ typedef struct {
  * toms, bells and percussion */
 enum { DM_BDTRX, DM_B2TRX, DM_BDEFM, DM_BOOM, DM_PUNCH, DM_SDTRX, DM_SDEFM, DM_SNAP, DM_CRACK, DM_CPTRX, DM_CPEFM,
        DM_RSTRX, DM_RSEFM, DM_CHTRX, DM_OHTRX, DM_HHEFM, DM_METAL, DM_HISS, DM_SHTRX, DM_CYTRX, DM_CYEFM, DM_TMTRX,
-       DM_TMEFM, DM_CGTRX, DM_SKIN, DM_CBTRX, DM_CBEFM, DM_CLTRX, DM_FM,
+       DM_TMEFM, DM_CGTRX, DM_SKIN, DM_CBTRX, DM_CBEFM, DM_CLTRX, DM_FM_GONE /* retired: 1.3.6's two-operator FM voice; it plays as TMEFM */,
        DM_BDPI, DM_SDPI, DM_MTPI, DM_RSPI, DM_MLPI, DM_MAPI, DM_HHPI, DM_RCPI, DM_CCPI, DM_SNGND, DM_NSGND, DM_IMGND, DM_N };
 static const dmodel_t DMODELS[DM_N] = {
     DM_KTRX_DEF, DM_B2TRX_DEF, DM_BDEFM_DEF, DM_KBOOM_DEF, DM_KPUNC_DEF, DM_SDTRX_DEF, DM_SDEFM_DEF, DM_SSNAP_DEF,
     DM_SCRAK_DEF, DM_CPTRX_DEF, DM_CPEFM_DEF, DM_RSTRX_DEF, DM_RSEFM_DEF, DM_CHTRX_DEF, DM_OHTRX_DEF, DM_HHEFM_DEF,
     DM_HMETL_DEF, DM_HNOIS_DEF, DM_MATRX_DEF, DM_CYTRX_DEF, DM_CYEFM_DEF, DM_XTTRX_DEF, DM_XTEFM_DEF, DM_XCTRX_DEF,
-    DM_MEMB_DEF, DM_CBTRX_DEF, DM_CBEFM_DEF, DM_CLTRX_DEF, DM_FM_DEF,
+    DM_MEMB_DEF, DM_CBTRX_DEF, DM_CBEFM_DEF, DM_CLTRX_DEF, DM_XTEFM_DEF,
     DM_PIBD_DEF, DM_PISD_DEF, DM_PIMT_DEF, DM_PIRS_DEF, DM_PIML_DEF, DM_PIMA_DEF, DM_PIHH_DEF, DM_PIRC_DEF, DM_PICC_DEF,
     DM_GNSN_DEF, DM_GNNS_DEF, DM_GNIM_DEF,
 };
@@ -89,7 +88,7 @@ static const uint8_t DRM_DROP[DM_N] = {
     [DM_BOOM] = 7, [DM_PUNCH] = 7, [DM_SDTRX] = 7, [DM_SNAP] = 7, [DM_CRACK] = 7, [DM_CPTRX] = 7, [DM_RSTRX] = 7,
     [DM_RSEFM] = 7, [DM_CHTRX] = 7, [DM_OHTRX] = 7, [DM_METAL] = 7, [DM_HISS] = 7, [DM_CYTRX] = 7, [DM_CYEFM] = 7,
     [DM_TMTRX] = 7, [DM_TMEFM] = 7, [DM_CGTRX] = 7, [DM_SKIN] = 7, [DM_CBTRX] = 7, [DM_CBEFM] = 7, [DM_CLTRX] = 7,
-    [DM_FM] = 7,
+    [DM_FM_GONE] = 7,
     [DM_BDPI] = 7, [DM_SDPI] = 7, [DM_MTPI] = 7 /* POS */, [DM_RSPI] = 7, [DM_MLPI] = 7, [DM_MAPI] = 7, [DM_HHPI] = 6 /* BR */,
     [DM_RCPI] = 6 /* BR */, [DM_CCPI] = 6 /* BR */, [DM_SNGND] = 7, [DM_NSGND] = 7, [DM_IMGND] = 7,
 };
@@ -100,24 +99,25 @@ static const uint32_t DRM_GAIN[DM_N] = {3839, 4284, 5764, 8729, 6209, 8483, 9623
 static const char *const N_DRM_MODEL[DM_N] = {
     "BDTRX", "B2TRX", "BDEFM", "BOOM", "PUNCH", "SDTRX", "SDEFM", "SNAP", "CRACK", "CPTRX", "CPEFM", "RSTRX", "RSEFM",
     "CHTRX", "OHTRX", "HHEFM", "METAL", "HISS", "SHTRX", "CYTRX", "CYEFM", "TMTRX", "TMEFM", "CGTRX", "SKIN", "CBTRX",
-    "CBEFM", "CLTRX", "FM", "BDPI", "SDPI", "MTPI", "RSPI", "MLPI", "MAPI", "HHPI", "RCPI", "CCPI", "SNGND", "NSGND", "IMGND",
+    "CBEFM", "CLTRX", "TMEFM", "BDPI", "SDPI", "MTPI", "RSPI", "MLPI", "MAPI", "HHPI", "RCPI", "CCPI", "SNGND", "NSGND", "IMGND",
 };
 /* the models as the MODEL knob steps through them: by family (TRX, EFM and FM, P-I, GND, then the rest). The numbers a
  * kit stores (the enum) stay as they were, so a saved kit keeps its models; this is only the order of the list */
-static const uint8_t DM_ORDER[DM_N] = {
+#define DM_LISTED (DM_N - 1u)                              /* the models the knob lists: all but the retired FM */
+static const uint8_t DM_ORDER[DM_LISTED] = {
     DM_BDTRX, DM_B2TRX, DM_SDTRX, DM_TMTRX, DM_CPTRX, DM_RSTRX, DM_CBTRX, DM_CHTRX, DM_OHTRX, DM_CYTRX, DM_SHTRX, DM_CLTRX,
-    DM_CGTRX, DM_BDEFM, DM_SDEFM, DM_TMEFM, DM_CPEFM, DM_RSEFM, DM_CBEFM, DM_HHEFM, DM_CYEFM, DM_FM, DM_BDPI, DM_SDPI,
+    DM_CGTRX, DM_BDEFM, DM_SDEFM, DM_TMEFM, DM_CPEFM, DM_RSEFM, DM_CBEFM, DM_HHEFM, DM_CYEFM, DM_BDPI, DM_SDPI,
     DM_MTPI, DM_RSPI, DM_MLPI, DM_MAPI, DM_HHPI, DM_RCPI, DM_CCPI, DM_SNGND, DM_NSGND, DM_IMGND, DM_BOOM, DM_PUNCH,
     DM_SNAP, DM_CRACK, DM_METAL, DM_HISS, DM_SKIN,
 };
 static uint32_t drm_model_pos(uint32_t m)                  /* a model's place in that list */
 {
-    for (uint32_t i = 0; i < DM_N; i++)
+    for (uint32_t i = 0; i < DM_LISTED; i++)
         if (DM_ORDER[i] == m)
             return i;
     return 0;
 }
-static const param_desc_t DRM_MODEL_DESC = {"MODEL", F_ENUM, 0, DM_N - 1, 0, N_DRM_MODEL, 0};
+static const param_desc_t DRM_MODEL_DESC = {"MODEL", F_ENUM, 0, DM_N - 1, 0, N_DRM_MODEL, 0};   /* (FM's slot is TMEFM, unlisted) */
 
 /* ------------------------------------------------------ the kit in drum_patch_t --- */
 /* lane l: sounds 2l (TUNE, DECAY - 64, knob 2 - 64, knob 3) and 2l + 1 (model - 24, knob 4 - 64, knob 5 - 64, knob 6):
@@ -127,7 +127,7 @@ static const param_desc_t DRM_MODEL_DESC = {"MODEL", F_ENUM, 0, DM_N - 1, 0, N_D
 static uint32_t drm_model(const drum_patch_t *d, uint32_t l)
 {
     int32_t m = d->c[2u * (l & 7u) + 1u][0] + 24;
-    return m >= 0 && m < DM_N ? (uint32_t)m : 0u;
+    return m == DM_FM_GONE ? (uint32_t)DM_TMEFM : m >= 0 && m < DM_N ? (uint32_t)m : 0u;   /* a kit saved with FM plays its lane as TMEFM */
 }
 static int32_t drm_get(const drum_patch_t *d, uint32_t l, uint32_t j)   /* stored knob j (0..6) of lane l */
 {

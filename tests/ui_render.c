@@ -1475,8 +1475,8 @@ static void setup(int s)
     case S_MENU_COUNTIN: ui.menu=1;ui.menu_sel=MI_COUNTIN;settings_countin=2;break;
     case S_MENU_PREVIEW: ui.menu=1;ui.menu_sel=MI_PREVIEW;settings_preview=1;break;
     case S_DRUM_SOUND_808: case S_DRUM_SOUND_909: case S_DRUM_MIX_909: case S_DRUM_HIT_909: case S_DRUM_HIT_FREE: case S_DRUM_HIT_LONG:
-        {   /* DRM's LANE pages (SUB's snare; FORGE's tom: LANE 2, LANE 3) and DRUM HIT (HOUSE) */
-            uint32_t k=s==S_DRUM_SOUND_808?DRMK_SUB:s==S_DRUM_HIT_909||s==S_DRUM_HIT_FREE||s==S_DRUM_HIT_LONG?DRMK_HOUSE:DRMK_FORGE;
+        {   /* DRM's LANE pages (SUB's snare; PI KIT's tom: LANE 2, LANE 3) and DRUM HIT (HOUSE) */
+            uint32_t k=s==S_DRUM_SOUND_808?DRMK_SUB:s==S_DRUM_HIT_909||s==S_DRUM_HIT_FREE||s==S_DRUM_HIT_LONG?DRMK_HOUSE:DRMK_PIKIT;
             drum(0);eng(ENGI_DRUM);TSEL->engine=TSEL->eng_req;drm_kit_put(TSEL,k);TSEL->preset=(uint8_t)k;song.playing=0;
             ui.drum_sound=s==S_DRUM_SOUND_808||s==S_DRUM_HIT_909||s==S_DRUM_HIT_FREE||s==S_DRUM_HIT_LONG?DV_SNARE:DV_TOM;
             ui.lane=ui.drum_sound;ui.cursor=4;

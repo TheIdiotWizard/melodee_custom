@@ -451,7 +451,7 @@
 
         <section id="drum">
           <h3>DRM (drums)</h3>
-          <p class="small">DRM’s drum models come from <a href="https://github.com/DeadActive/hortator" target="_blank" rel="noopener">Hortator</a> by DEADACTIVE: its TRX and EFM voices (built from measurements of a classic digital drum machine), SKIN, FM, and its ports of Mutable Instruments Plaits’ drums. DRM replaced the DRUM engine in 1.3.6.</p>
+          <p class="small">DRM’s drum models come from <a href="https://github.com/DeadActive/hortator" target="_blank" rel="noopener">Hortator</a> by DEADACTIVE: its TRX and EFM voices (built from measurements of a classic digital drum machine), SKIN, and its ports of Mutable Instruments Plaits’ drums. DRM replaced the DRUM engine in 1.3.6.</p>
           <p>Eight lanes, KICK, SNARE, CLAP, HATCL (closed hat), HATOP (open hat), TOM, RIM and BELL, on the General MIDI key map, the whole kit on the track’s one voice. Each lane plays one of 29 <strong>models</strong> with its own knobs; a lane struck again takes over smoothly, a closed hat cuts the open one, and a recorded hit can keep its own pitch and length. The DRM EDIT pages have <strong>Sound</strong> (the kit’s knobs), <strong>Drum</strong> (the lanes) and <strong>Lanes</strong> (their levels) tabs.</p>
           <div class="shots">
             <figure class="shot"><img src="stage_drum.png" alt="Drum Stage" width="240" height="240"><figcaption>Drum Stage: lanes light as they hit.</figcaption></figure>
@@ -468,12 +468,12 @@
               <tr><td>HOUSE</td><td>Punchy: a short clipped kick, a snappy snare, a ride (the 909 kit’s place)</td></tr>
               <tr><td>MD EFM</td><td>The FM machines as they come: glassy and metallic (the FM kit’s place)</td></tr>
               <tr><td>TECHNO</td><td>Plaits’ kick and snare, metal hats, a roomy clap, a skin tom</td></tr>
-              <tr><td>FORGE</td><td>Industrial: a dirty, distorted kick, an FM crack, hiss, a bent metal head, an anvil</td></tr>
-              <tr><td>RUST</td><td>Power noise: an FM kick, a noisy snare, a hard clap, tremolo hats, a clanging FM bell</td></tr>
-              <tr><td>HAND</td><td>Hand percussion, no snare: a big skin, congas, claves, shakers, a bell</td></tr>
+              <tr><td>PI KIT</td><td>Physical models after Ravel’s PI kit: a struck head, a snare with wires, maracas, hats, a tom, a wood rim, a ride</td></tr>
+              <tr><td>MD MIX</td><td>After Ravel’s MD MIX: a TRX kick and clap, a P-I snare, an EFM hat, a TRX open hat, a P-I tom and metal bar</td></tr>
+              <tr><td>PI HAND</td><td>Hand percussion from physical models: a big skin, a wood block, maracas, a tom, a bar</td></tr>
               <tr><td>LO-FI</td><td>Dusty: a dirty short kick, a clipped low snare, dark hats (the CR78 and SID kits’ place)</td></tr>
-              <tr><td>MICRO</td><td>Minimal: a short clipped kick, clicks, tight hats, tuned FM</td></tr>
-              <tr><td>GLITCH</td><td>IDM: FM everywhere, tremolo hats, metallic noise</td></tr>
+              <tr><td>GND</td><td>The plainest voices: a falling sine, bursts of noise, clicks</td></tr>
+              <tr><td>PI METAL</td><td>Metal and wood: a bar for a kick, a ringing snare, a crash for the open hat, a ride</td></tr>
             </tbody>
           </table>
           <h4>The kit’s knobs (Sound section)</h4>
@@ -498,12 +498,12 @@
             </tbody>
           </table>
           <h4>Models</h4>
-          <p>MODEL steps through the models by family, so the TRX machines come one after the other, then the FM ones, and so on. The list order is only how the knob steps; a saved kit keeps its models.</p>
+          <p>MODEL steps through the models by family, so the TRX machines come one after the other, then the EFM ones, and so on. The list order is only how the knob steps; a saved kit keeps its models. The two-operator FM model of 1.3.6 is gone: a lane saved with it plays as TMEFM.</p>
           <table>
             <thead><tr><th>Family</th><th>Models</th></tr></thead>
             <tbody>
               <tr><td>TRX (analog-style)</td><td>BDTRX, B2TRX, SDTRX, TMTRX, CPTRX, RSTRX, CBTRX, CHTRX, OHTRX, CYTRX, SHTRX (shaker), CLTRX (claves), CGTRX (conga)</td></tr>
-              <tr><td>EFM (FM)</td><td>BDEFM, SDEFM, TMEFM, CPEFM, RSEFM, CBEFM, HHEFM, CYEFM, then FM (two-operator FM percussion)</td></tr>
+              <tr><td>EFM</td><td>BDEFM, SDEFM, TMEFM, CPEFM, RSEFM, CBEFM, HHEFM, CYEFM</td></tr>
               <tr><td>P-I (physical models: a mallet strikes a body)</td><td>BDPI (bass drum head), SDPI (snare), MTPI (tom), RSPI (rim and wood block), MLPI (metal bar), MAPI (maracas), HHPI (hat), RCPI (ride), CCPI (crash)</td></tr>
               <tr><td>GND (the plainest)</td><td>SNGND (a sine with a pitch ramp), NSGND (a noise burst), IMGND (a pulse of two levels)</td></tr>
               <tr><td>Others</td><td>BOOM, PUNCH, SNAP, CRACK, METAL, HISS, SKIN (a struck drum head)</td></tr>
