@@ -81,7 +81,7 @@
     </div>
   </nav>
   <h1>Manual</h1>
-  <p class="small">Firmware: <span data-firmware-version>next-5ccbc61</span>. Use the guide shipped with your firmware; the <a href="https://keremimo.github.io/melodee/webapp/manual/nightly/">nightly manual</a> follows the latest development build.</p>
+  <p class="small">Firmware: <span data-firmware-version>next-ab9950c</span>. Use the guide shipped with your firmware; the <a href="https://keremimo.github.io/melodee/webapp/manual/nightly/">nightly manual</a> follows the latest development build.</p>
   <p>How to use Melodee on the M-VAVE FM-1 after installing the custom firmware. This guide shows screenshots of each page and tables what each knob and control on that page does. Screens shown here use the MONO palette (MENU Settings page, long hold HOME button → COLOR). Type on the device is large. FONT in that same menu switches between Rubik and Melodee Pixel.</p>
 
   <div class="layout">
@@ -498,15 +498,18 @@
             </tbody>
           </table>
           <h4>Models</h4>
+          <p>MODEL steps through the models by family, so the TRX machines come one after the other, then the FM ones, and so on. The list order is only how the knob steps; a saved kit keeps its models.</p>
           <table>
-            <thead><tr><th>Kind</th><th>Models</th></tr></thead>
+            <thead><tr><th>Family</th><th>Models</th></tr></thead>
             <tbody>
-              <tr><td>Kicks</td><td>BDTRX, B2TRX, BDEFM, BOOM, PUNCH</td></tr>
-              <tr><td>Snares, claps, rims</td><td>SDTRX, SDEFM, SNAP, CRACK; CPTRX, CPEFM; RSTRX, RSEFM</td></tr>
-              <tr><td>Hats and cymbals</td><td>CHTRX, OHTRX, HHEFM, METAL, HISS, SHTRX (shaker); CYTRX, CYEFM</td></tr>
-              <tr><td>Toms and percussion</td><td>TMTRX, TMEFM, CGTRX (conga), SKIN (a struck drum head); CBTRX, CBEFM (cowbells), CLTRX (claves), FM</td></tr>
+              <tr><td>TRX (analog-style)</td><td>BDTRX, B2TRX, SDTRX, TMTRX, CPTRX, RSTRX, CBTRX, CHTRX, OHTRX, CYTRX, SHTRX (shaker), CLTRX (claves), CGTRX (conga)</td></tr>
+              <tr><td>EFM (FM)</td><td>BDEFM, SDEFM, TMEFM, CPEFM, RSEFM, CBEFM, HHEFM, CYEFM, then FM (two-operator FM percussion)</td></tr>
+              <tr><td>P-I (physical models: a mallet strikes a body)</td><td>BDPI (bass drum head), SDPI (snare), MTPI (tom), RSPI (rim and wood block), MLPI (metal bar), MAPI (maracas), HHPI (hat), RCPI (ride), CCPI (crash)</td></tr>
+              <tr><td>GND (the plainest)</td><td>SNGND (a sine with a pitch ramp), NSGND (a noise burst), IMGND (a pulse of two levels)</td></tr>
+              <tr><td>Others</td><td>BOOM, PUNCH, SNAP, CRACK, METAL, HISS, SKIN (a struck drum head)</td></tr>
             </tbody>
           </table>
+          <p>The P-I and GND machines are ported from <a href="https://github.com/De-Pattern/Ravel_FM1">Ravel</a>.</p>
           <p>Songs and sounds saved with the DRUM engine (1.3.5 and before) load on the nearest kit, each lane’s tuning kept: the 808 kit on SUB, the 909 on HOUSE, FM on MD EFM, CR78 and SID on LO-FI. Stage knobs: TUNE, DECY, ACC, DRV. The SEQ drum grid uses white keys for steps and black keys to select the lane; recorded takes use the same NOTES piano roll as other engines after recording stops (see <a href="#notes">Notes</a> and DRUM HIT).</p>
         </section>
 
