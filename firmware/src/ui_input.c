@@ -877,7 +877,7 @@ static void drum_sound_edit(uint32_t slot,int32_t delta)   /* DRM's LANE pages (
     if(field==255)return;
     if(field==20u){TSEL->p[P_LN0+lane]=(int16_t)clamp(TSEL->p[P_LN0+lane]+delta,0,127);ui.force=1;return;}
     fm1_irq_off();
-    if(field==10u)drm_set_model(d,lane,(uint32_t)clamp((int32_t)drm_model(d,lane)+delta,0,DM_N-1));
+    if(field==10u)drm_set_model(d,lane,DM_ORDER[clamp((int32_t)drm_model_pos(drm_model(d,lane))+delta,0,DM_N-1)]);
     else{const param_desc_t *e=drm_knob_desc(drm_model(d,lane),field-11u);
         if(e && e->label[0]!='-')drm_put(d,lane,field-11u,clamp(drm_get(d,lane,field-11u)+delta,e->min,e->max));}
     fm1_irq_on();ui.force=1;
