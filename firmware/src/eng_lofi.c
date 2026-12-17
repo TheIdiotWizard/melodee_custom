@@ -127,8 +127,9 @@ static void lofi_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     const int16_t *p = t->p;
     uint32_t chip = (uint32_t)p[P_E0], wave = (uint32_t)p[P_E1], i;
     uint32_t stepc = chip == CHIP_STEP;
-    uint32_t duty = stepc ? 0x20000000u * STEP_DUTY[(p[P_E2] / 32) & 3]
-                          : 0x20000000u * (1u + (uint32_t)p[P_E2] / 32u);   /* 12.5 / 25 / 37.5 / 50 % */
+    int32_t dq = clamp(p[P_E2] + ((m->shape - (64 << 8)) >> 8), 0, 127);   /* DUTY, and the track's SHP moves it (not WRAM's table) */
+    uint32_t duty = stepc ? 0x20000000u * STEP_DUTY[(dq / 32) & 3]
+                          : 0x20000000u * (1u + (uint32_t)dq / 32u);   /* 12.5 / 25 / 37.5 / 50 % */
     int32_t crush = stepc ? 0 : p[P_E3];                /* STEP: CRSH is the envelope */
     int32_t bits = chip == CHIP_8BIT ? 8 : chip == CHIP_1BIT ? 1 : 4;
     int32_t hold = 1 + crush / 8 + (chip == 1u ? 1 : 0);

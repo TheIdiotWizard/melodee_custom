@@ -193,6 +193,8 @@ static void wheel_note_on(track_t *t, voice_t *v)
     V->gate = 1;
 }
 
+static int32_t p_drv_of(const track_t *t) { return t->p[P_E6]; }
+
 static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const drw_trk_t *T = &drw_of(t)->t;
@@ -257,10 +259,16 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         V->nz = nst;
         V->hp = hp;
     }
-    if (T->dg) {                                        /* overdrive */
-        int32_t dg = T->dg, dcomp = T->dcomp;
-        for (i = 0; i < n; i++)
-            acc[i] = (softclip((acc[i] * dg) >> 9) * dcomp) >> 8;
+    {   /* overdrive: DRV, and SHP (the matrix, ENV DEST, LFO DEST) adds to it per voice; at SHP 0 it is the block's value */
+        int32_t dg = T->dg, dcomp = T->dcomp, sh = (m->shape - (64 << 8)) >> 8;
+        if (sh) {
+            int32_t d = clamp(p_drv_of(t) + sh, 0, 127);
+            dg = d ? 256 + d * 6 : 0;
+            dcomp = d ? (6 * 256 * 256) / (512 + dg) : 0;
+        }
+        if (dg)
+            for (i = 0; i < n; i++)
+                acc[i] = (softclip((acc[i] * dg) >> 9) * dcomp) >> 8;
     }
     for (i = 0; i < n; i++)                             /* acc: Q15 with headroom to 4.0 */
         out[i] += voice_amp(acc[i] >> 1, m, i) << 1;
