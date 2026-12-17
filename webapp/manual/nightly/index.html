@@ -81,7 +81,7 @@
     </div>
   </nav>
   <h1>Manual</h1>
-  <p class="small">Firmware: <span data-firmware-version>next-c49e41f</span>. Use the guide shipped with your firmware; the <a href="https://keremimo.github.io/melodee/webapp/manual/nightly/">nightly manual</a> follows the latest development build.</p>
+  <p class="small">Firmware: <span data-firmware-version>next-380e715</span>. Use the guide shipped with your firmware; the <a href="https://keremimo.github.io/melodee/webapp/manual/nightly/">nightly manual</a> follows the latest development build.</p>
   <p>How to use Melodee on the M-VAVE FM-1 after installing the custom firmware. This guide shows screenshots of each page and tables what each knob and control on that page does. Screens shown here use the MONO palette (MENU Settings page, long hold HOME button → COLOR). Type on the device is large. FONT in that same menu switches between Rubik and Melodee Pixel.</p>
 
   <div class="layout">
@@ -573,11 +573,13 @@
         <table>
           <thead><tr><th>Page</th><th>Controls</th></tr></thead>
           <tbody>
-            <tr><td>ENV</td><td>ATK (Attack - how long the sound takes to reach its peak), DEC (Decay - how the sound went down after its initial peak), SUS (Sustain - how loud to play the note while the key is pressed down), REL (Release - how long to fade the sound out after a note is released) — shared amp envelope.</td></tr>
-            <tr><td>ENV DEST</td><td>FLT, PIT, SHP — envelope amount to filter, pitch and wave shape (±).</td></tr>
+            <tr><td>ENV</td><td>ATK (Attack - how long the sound takes to reach its peak), DEC (Decay - how the sound went down after its initial peak), SUS (Sustain - how loud to play the note while the key is pressed down), REL (Release - how long to fade the sound out after a note is released) — shared amp envelope. It always shapes the amplitude, and ENV DEST&rsquo;s PIT sends it to pitch. A chip on the curve names where it goes.</td></tr>
+            <tr><td>ENV 2</td><td>ATK, DEC, SUS, REL of the second envelope. It drives the filter and the wave shape (ENV DEST&rsquo;s FLT and SHP); with all four at 0 it follows ENV. A chip on the curve names where it goes.</td></tr>
+            <tr><td>ENV DEST</td><td>FLT and SHP (from ENV 2), PIT (from ENV) — envelope amount to filter, wave shape and pitch (±).</td></tr>
             <tr><td>DRIVE</td><td><strong>DRIVE</strong> (0 off), <strong>SHAPE</strong> (SOFT, HARD, FOLD, FUZZ) and <strong>VEL</strong>: each voice is driven on its own, after the engine and its FILTER and before the amp envelope, so chords stay clean and a fading note keeps its grit. VEL sets how much a note’s velocity sets the drive: at 0 every note is driven the same; turned up, soft notes drive less (at 127 the softest are clean). The FILTER before it is its tone. Loading a factory sound sets DRIVE to 0.</td></tr>
             <tr><td>LFO</td><td>RATE (speed), WAVE (SIN / TRI / SAW / SQR / S&amp;H) (type of wave), PHS (phase), FADE (fade-in).</td></tr>
-            <tr><td>LFO 2</td><td>SYNC (OFF, 4BAR…1/32 tempo divisions), TRIG (NOTE / FREE), Polarity (Bidirectional up and down in amount, or Unidirectional only).</td></tr>
+            <tr><td>LFO 2</td><td>SYNC (OFF, 4BAR…1/32 tempo divisions), TRIG (NOTE / FREE), Polarity (Bidirectional up and down in amount, or Unidirectional only), SLEW (a glide into each new value, for both LFOs: it rounds a square or S&amp;H into a ramp; 0 is none).</td></tr>
+            <tr><td>LFO B</td><td>RATE and WAVE of a second LFO. It is a MOD source only (LFOB): it free runs, restarts with a fresh phrase when TRIG is NOTE, has no fade, sync or polarity, and takes the same SLEW. It costs nothing while no route uses it.</td></tr>
             <tr><td>LFO DEST</td><td>pitch, filter, wave shape (±), amp amount .</td></tr>
           </tbody>
         </table>
@@ -586,7 +588,7 @@
         <table>
           <thead><tr><th>Field</th><th>Choices</th></tr></thead>
           <tbody>
-            <tr><td>SRC</td><td>OFF, LFO, ENV, VEL, KEY, RAND, MODW (mod wheel), AT (aftertouch), EXPR (expression), S&amp;H, SLEW.</td></tr>
+            <tr><td>SRC</td><td>OFF, LFOA (the LFO), ENV1 (the amp envelope), VEL, KEY, RAND, MODW (mod wheel), AT (aftertouch), EXPR (expression), S&amp;H, SLEW, ENV2 (the second envelope), LFOB (the second LFO).</td></tr>
             <tr><td>DST</td><td>OFF, PITCH, CUT, SHP, AMP, PAN, RATE, VIB, E1–E8 (engine macros, shown with the engine’s labels), DEPTH.</td></tr>
             <tr><td>AMT</td><td>−100…+100%.</td></tr>
           </tbody>
