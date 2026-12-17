@@ -128,7 +128,7 @@ static uint64_t phrase_child(uint32_t e, uint32_t pi, void (*setup)(track_t *t))
 /* ------------------------------------------------------------------ 1 --- */
 static void test_matrix(void)
 {
-    static const char *const SRC_V12[] = {"OFF", "LFO", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR"};
+    static const char *const SRC_V12[] = {"OFF", "LFOA", "ENV1", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR"};
     static const char *const DST_V12[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "", "", "", "", "RATE",
                                           "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8"};
     track_t *t = &trk[0];
@@ -141,7 +141,7 @@ static void test_matrix(void)
     for (i = 0; i < NELEM(DST_V12); i++)
         ok &= str_eq(N_MDST[i], DST_V12[i]);
     check("SRC / DST identities stay fixed; retired effect destinations are blank",
-          ok && MS_SH == 9 && MS_SLEW == 10 && MS_ENV2 == 11 && MS_N == 12 && MD_DEPTH == 20 && MD_N == 21 &&
+          ok && MS_SH == 9 && MS_SLEW == 10 && MS_ENV2 == 11 && MS_LFO2 == 12 && MS_N == 13 && MD_DEPTH == 20 && MD_N == 21 &&
           str_eq(N_MSRC[MS_SH], "S&H") && str_eq(N_MSRC[MS_SLEW], "SLEW") && str_eq(N_MSRC[MS_ENV2], "ENV2") && str_eq(N_MDST[MD_DEPTH], "DEPTH") &&
           TP[P_M1SRC].max == MS_N - 1 && TP[P_M1DST].max == MD_N - 1);
     check("DST names: DEPTH is not an engine parameter (E1..E8 only)", str_eq(mod_dst_name(t, MD_DEPTH), "DEPTH") &&
@@ -356,8 +356,8 @@ static void test_spread(void)
     char msg[200];
 
     check("SPRD: a track parameter 0..127, default 0 (as before), before the engine's (P_E0 96, P_COUNT 104)",
-          TP[P_SPRD].min == 0 && TP[P_SPRD].max == 127 && TP[P_SPRD].def == 0 && P_SPRD + 1 == P_FXTYPE && P_FX3CHAR + 1 == P_FXSEND && P_FXSEND + 1 == P_FXSEND2 && P_FXSEND2 + 1 == P_FXSEND3 && P_FXSEND3 + 1 == P_FXTONE && P_FX3TONE + 1 == P_STRUM && P_STRUM + 1 == P_STROKE && P_STROKE + 1 == P_E0 && P_E0 == 116 &&
-          P_COUNT == 124 && str_eq(TP[P_SPRD].label, "SPRD") && motion_param(P_SPRD));
+          TP[P_SPRD].min == 0 && TP[P_SPRD].max == 127 && TP[P_SPRD].def == 0 && P_SPRD + 1 == P_FXTYPE && P_FX3CHAR + 1 == P_FXSEND && P_FXSEND + 1 == P_FXSEND2 && P_FXSEND2 + 1 == P_FXSEND3 && P_FXSEND3 + 1 == P_FXTONE && P_FX3TONE + 1 == P_STRUM && P_STRUM + 1 == P_STROKE && P_STROKE + 1 == P_LSLEW && P_L2WAVE + 1 == P_E0 && P_E0 == 119 &&
+          P_COUNT == 127 && str_eq(TP[P_SPRD].label, "SPRD") && motion_param(P_SPRD));
     h1 = phrase_child(HOST_SYNTH, 1, sp_mono0);
     h2 = phrase_child(HOST_SYNTH, 1, sp_mono127);
     check("MONO: SPRD 127 plays bit for bit as SPRD 0 (one voice: on PAN)", h1 && h1 == h2);

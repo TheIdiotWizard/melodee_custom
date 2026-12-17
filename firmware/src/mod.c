@@ -7,6 +7,7 @@
  *
  * Sources, Q15:
  *   LFO   the track LFO with its FADE (as LFO DEST), bipolar; with LFO 2 POL UNI 0..1 (1.2)
+ *   LFO B (#LFOB) a second track LFO of its own RATE, WAVE and (shared) SLEW, free running, bipolar, no FADE or DEPTH
  *   ENV   the amp envelope of the voice (after the engine's own amp curve, as ENV DEST), 0..1
  *   VEL   the note-on velocity (before UNISON's level scaling), 0..1
  *   KEY   the note relative to C4, bipolar: +-64 semitones = +-1 (an octave = 0.19)
@@ -43,7 +44,7 @@
  * presets read and write t->p from the main loop, which the ISR preempts; TIMER5 only fills the MIDI rings),
  * and the engines read t->p as before. An engine reads its parameters in note_on (events_block) unmodulated.
  * Nothing active (every slot with SRC, DST or AMT at 0): no work, and the sound is bit-identical. */
-enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR, MS_SH, MS_SLEW, MS_ENV2, MS_N };   /* (ENV2: appended, the stored values keep their meaning) */
+enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR, MS_SH, MS_SLEW, MS_ENV2, MS_LFO2, MS_N };   /* (ENV2, LFO2: appended, the stored values keep their meaning) */
 enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_RESERVED6, MD_RESERVED7, MD_RESERVED8, MD_RESERVED9, MD_RATE, MD_VIB, MD_E1,
        MD_DEPTH = MD_E1 + 8, MD_N };              /* (append-only: the stored values keep their meaning) */
 _Static_assert(NELEM(N_MSRC) == MS_N && NELEM(N_MDST) == MD_N, "N_MSRC / N_MDST == MS_* / MD_*");
@@ -105,6 +106,8 @@ static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
         return t->m_env;
     case MS_ENV2:
         return t->m_env2;
+    case MS_LFO2:                                       /* LFO B: bipolar, no FADE, DEPTH or POL (voice.c track_lfo2_tick) */
+        return t->lfo2_val;
     case MS_VEL:
         return t->m_vel * 258;
     case MS_KEY:

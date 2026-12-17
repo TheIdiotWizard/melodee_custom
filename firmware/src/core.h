@@ -188,9 +188,11 @@ enum {                          /* per-track parameters */
     P_FXSEND2, P_FXSEND3,
     P_FXTONE, P_FX2TONE, P_FX3TONE, /* each slot's wet-input TONE (fx_tone_hz): appended so existing common IDs stay fixed */
     P_STRUM, P_STROKE, /* chord sweep duration and direction; appended for stored-layout compatibility */
+    P_LSLEW, P_L2RATE, P_L2WAVE, /* LFO SLEW (both LFOs), LFO B's RATE and WAVE: stores of P_COUNT_PRE_LFOB map by count */
     P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
     P_COUNT
 };
+#define P_COUNT_PRE_LFOB 124u   /* P_COUNT before P_LSLEW, P_L2RATE, P_L2WAVE: stores of it (projects, templates, banks) still load */
 #define FX_SLOTS 3u
 #define FX_PARAMS 4u
 /* Append-only effect IDs; shared pickers leave MIDI-only IDs empty. */
@@ -339,8 +341,9 @@ static int global_reserved(uint32_t id)
 static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const int16_t *def)
 {
     uint32_t i, nc = np - 8u;
+    uint32_t keep = np == P_COUNT ? P_E0 : P_LSLEW;   /* (a store of an older count never had the LFO B ids: P_LSLEW.. take def[]) */
     for (i = 0; i < P_E0; i++)
-        out[i] = i < nc ? in[i] : def[i];
+        out[i] = i < nc && i < keep ? in[i] : def[i];
     for (i = 0; i < 8u; i++)
         out[P_E0 + i] = in[nc + i];
     for (i = 0; i < FX_SLOTS; i++)
@@ -570,6 +573,9 @@ typedef struct track {
     int32_t lfo_fade;            /* Q15 ramp after note-on */
     uint32_t lfo_rnd;
     int16_t lfo_prev;
+    uint32_t lfo2_ph, lfo2_rnd;  /* LFO B (the matrix's LFO B source): its phase and S&H draw */
+    int32_t lfo2_val;            /* Q15 */
+    int32_t lfo_sl, lfo2_sl;     /* SLEW: each LFO's value after the glide (Q15) */
     uint8_t sp_alt;
     /* keyboard / arp input: held notes in press order */
     uint8_t held[16];

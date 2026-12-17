@@ -120,7 +120,7 @@ static int16_t settings_safety;
 static int16_t boot_cell;
 /* modulation matrix (mod.c): sources, destinations (E1..E8 = P_E0..P_E7: shown with the engine's labels) */
 static const char *const N_FMODE[] = {"OFF", "LP", "BP", "HP", "NOT", "M2K"};   /* the FILTER page's MODE (M2K: MONO2K's chain, 1.3.6) */
-static const char *const N_MSRC[] = {"OFF", "LFO", "ENV", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "S&H", "SLEW", "ENV2"};
+static const char *const N_MSRC[] = {"OFF", "LFOA", "ENV1", "VEL", "KEY", "RAND", "MODW", "AT", "EXPR", "S&H", "SLEW", "ENV2", "LFOB"};
 static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN", "", "", "", "", "RATE",
                                      "VIB", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "DEPTH"};
 #define ENGNAME_F(n) (MELODEE_LEGACY_EXTRAS || MELODEE_FELUCCA_ENGINES ? n : "-")   /* Felucca's restored engines */
@@ -248,6 +248,9 @@ static const param_desc_t TP[P_COUNT] = {
     [P_SPRD] = PD("SPRD", F_PCT, 0, 127, 0),
     [P_LRATE] = PD("RATE", F_LFOHZ, 0, 127, 60),
     [P_LWAVE] = PE("WAVE", N_LWAVE, 0),
+    [P_LSLEW] = PD("SLEW", F_TIME, 0, 127, 0),                  /* both LFOs: a glide into each new value (0 = none) */
+    [P_L2RATE] = PD("RATE", F_LFOHZ, 0, 127, 60),               /* LFO B (a matrix source only) */
+    [P_L2WAVE] = PE("WAVE", N_LWAVE, 0),
     [P_LPHASE] = PD("PHS", F_INT, 0, 127, 0),
     [P_LFADE] = PD("FADE", F_TIME, 0, 127, 0),
     [P_LD_PIT] = PD("PIT", F_BIPCT, -64, 63, 0),
@@ -691,7 +694,8 @@ static const page_t PAGES[] = {
     {"ENV DEST", FAM_ENV, SC_TRACK, GR_NONE, {P_ED_FLT, P_ED_PIT, P_ED_SHP, 0xFF}},   /* the former fourth slot: SEQ > TEMPO's QNT */
     {"DRIVE", FAM_ENV, SC_TRACK, GR_NONE, {P_DRIVE, P_DSHAPE, P_DVEL, 0xFF}},   /* 1.3.4: each voice's, before its amp */
     {"LFO", FAM_LFO, SC_TRACK, GR_LFO, {P_LRATE, P_LWAVE, P_LPHASE, P_LFADE}},
-    {"LFO 2", FAM_LFO, SC_TRACK, GR_LFO, {P_LSYNC, P_LTRIG, P_LPOL, 0xFF}},
+    {"LFO 2", FAM_LFO, SC_TRACK, GR_LFO, {P_LSYNC, P_LTRIG, P_LPOL, P_LSLEW}},
+    {"LFO B", FAM_LFO, SC_TRACK, GR_NONE, {P_L2RATE, P_L2WAVE, 0xFF, 0xFF}},   /* the second LFO: the MOD page's LFO B source */
     {"LFO DEST", FAM_LFO, SC_TRACK, GR_NONE, {P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP}},
     {"MOD", FAM_LFO, SC_TRACK, GR_MOD, {P_M1SRC, 0xFF, P_M1DST, P_M1AMT}},   /* KNOB 2: the route (mod_ui_slot) */
     {"SCALES", FAM_SCL, SC_TRACK, GR_SCALE_PICKER, {0xFF, P_SCALE, P_ROOT, P_QUANT}},

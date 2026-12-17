@@ -15,5 +15,5 @@ int main(void)
             hash=fnv(hash,fixture_raw,sizeof fixture_raw);cases++;
         }
     printf("Frozen FBKK/FUN22 bytes: %u cases, hash %08x\n",cases,hash);
-    assert(hash==0xfd7496bau);return 0;   /* (ENV 2: the operator slots 3, 4 now start at 0, so a saved track holds 0 where it held 127: 0x552739ee before; 1.3.6: DRM kits on the drum tracks, 0x519392b4 before) */
+    assert(hash==0xd8e062e9u);return 0;   /* (LFO B: P_COUNT 127, the project inside the record keeps three more parameters a track and np 127: 0xfd7496ba before; ENV 2: the operator slots 3, 4 now start at 0, so a saved track holds 0 where it held 127: 0x552739ee before; 1.3.6: DRM kits on the drum tracks, 0x519392b4 before) */
 }

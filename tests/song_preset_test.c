@@ -90,7 +90,7 @@ static void native_and_persistence(void)
         uint32_t off = BANK_ACTIVE_OFF + bank_sound_off();
         raw[off + 4u + NTRK] = CHAIN_SOUNDS + 1u; bank_checksum(raw);
         assert(!bank_valid(raw, sizeof raw));
-        memcpy(raw, proj_bank_slot[0], sizeof raw); raw[off + BANKO_HEAD_BYTES + P_COUNT] = 255; bank_checksum(raw);
+        memcpy(raw, proj_bank_slot[0], sizeof raw); raw[off + BANKO_HEAD_BYTES + P_COUNT_PRE_LFOB] = 255; bank_checksum(raw);
         assert(!bank_valid(raw, sizeof raw));
     }
     setup(2); engine_load_of(TSEL, ENGI_FM6, 3); assert(up_store_to(0,0,"LOCAL FM") == 3);

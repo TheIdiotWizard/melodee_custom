@@ -20,6 +20,8 @@
 #define PROJ_MAGIC 0x46554E49u                 /* FUN22: one TONE per FX slot; FUN21 and earlier convert */
 #define PROJ_CUT_MAGIC 0x46554E48u             /* FUN21: a low and a high cut per FX slot, read as TONE */
 #define PROJ_PRE_HP_MAGIC 0x46554E47u
+#define PROJ_NP_MAX (P_COUNT > PROJ_CUT_NP ? P_COUNT : PROJ_CUT_NP)   /* the widest store: one array holds either */
+#define PROJ_CUR_NP(np) ((np) == P_COUNT || (np) == P_COUNT_PRE_LFOB || (np) == 122u)   /* the FUN22 / TPLL stores: P_COUNT, before LFO B, 122 */
 #define PROJ_CUT_NP 125u                       /* FUN21 / TPLK's P_COUNT: three low cuts at P_FXTONE, three high cuts */
 #define PROJ_TONE_WIRE (PROJ_FM6_OFF - 2u*FX_SLOTS) /* reserved tail before the fixed native patches: the shared
                                                     * slots' TONE + 64 (FUN21: their low cuts) */
@@ -384,7 +386,7 @@ static int proj_unpack(project_t *q, const uint8_t *b)
                          PROJ_TRK * FM6_PACKED - PROJ_CZ_BYTES;
     memcpy(&magic, b, 4); memcpy(&size, b + 4, 4); memcpy(&sum, b + PROJ_STORE_SIZE - 4u, 4);
     if ((magic != PROJ_MAGIC && magic != PROJ_CUT_MAGIC && magic != PROJ_PRE_HP_MAGIC && magic != 0x46554E46u && magic != 0x46554E45u && magic != 0x46554E44u && magic != 0x46554E43u) || size != PROJ_STORE_SIZE || sum != proj_hash(b, PROJ_STORE_SIZE - 4u) ||
-        np < 8u || np > (magic==PROJ_CUT_MAGIC?PROJ_CUT_NP:P_COUNT) || (magic==PROJ_MAGIC && np!=122u && np!=P_COUNT) || (magic==PROJ_CUT_MAGIC && np!=PROJ_CUT_NP) || (magic==PROJ_PRE_HP_MAGIC && np!=119u) || (magic==0x46554E46u && np!=117u) || (magic==0x46554E45u && np!=116u) || (magic==0x46554E44u && np!=108u) || (magic==0x46554E43u && np!=104u) ||
+        np < 8u || np > (magic==PROJ_CUT_MAGIC?PROJ_CUT_NP:P_COUNT) || (magic==PROJ_MAGIC && !PROJ_CUR_NP(np)) || (magic==PROJ_CUT_MAGIC && np!=PROJ_CUT_NP) || (magic==PROJ_PRE_HP_MAGIC && np!=119u) || (magic==0x46554E46u && np!=117u) || (magic==0x46554E45u && np!=116u) || (magic==0x46554E44u && np!=108u) || (magic==0x46554E43u && np!=104u) ||
         b[62] >= NTRK || b[63] > NTRK || b[64] > PROJ_PHYS ||
         68u + PROJ_TRK * (np - (magic==0x46554E44u?PROJ_FX_FIELDS:0u) + 2u + NSTEP * ((magic==PROJ_MAGIC || magic==PROJ_CUT_MAGIC || magic==PROJ_PRE_HP_MAGIC || magic==0x46554E46u || magic==0x46554E45u)?8u:9u)) + sizeof q->chain + sizeof q->motion > end)
         return 0;
@@ -411,7 +413,7 @@ static int proj_unpack(project_t *q, const uint8_t *b)
         for (t = 0; t < PROJ_TRK; t++) q->pattern[t] = (uint8_t)((banks >> (3u * t) & 7u) | (banks >> (12u + t) & 1u) << 3);
     }
     for (t = 0; t < PROJ_TRK; t++) {
-        int16_t values[PROJ_CUT_NP], def[P_COUNT];
+        int16_t values[PROJ_NP_MAX], def[P_COUNT];
         for (i = 0; i < np; i++) {
             if(magic==0x46554E44u && i>=P_FXTYPE && i<=P_FXCHAR){
                 uint32_t value=b[PROJ_FX_WIRE_OFF+t*PROJ_FX_FIELDS+i-P_FXTYPE];
@@ -449,7 +451,7 @@ static int proj_unpack(project_t *q, const uint8_t *b)
         for(t=0;t<PROJ_TRK;t++){uint32_t origin=b[pos+2u+t];if(origin && origin<=128u){uint32_t slot=origin-1u,bank=slot/26u,k=slot%26u,spill=bank*8u+k-18u;q->user[t]=(uint16_t)(1u+(k<18u?(16u+bank)*18u+k:spill<32u?spill/2u*18u+16u+spill%2u:378u+spill-32u));}}
     }
     proj_motion_ids(&q->motion, np);
-    if (magic == PROJ_MAGIC && np == P_COUNT) {
+    if (magic == PROJ_MAGIC && (np == P_COUNT || np == P_COUNT_PRE_LFOB)) {
         int8_t oct[PROJ_TRK];
         if (!mpc_octaves_unpack(oct, b[PROJ_MPC_OCT_WIRE] | (uint32_t)b[PROJ_MPC_OCT_WIRE+1u] << 8)) return 0;
         for (t = 0; t < PROJ_TRK; t++) q->t[t].mpc_octave = oct[t];
@@ -958,7 +960,7 @@ static int project_restore_runtime(const project_t *input)
         track_t *t = &trk[k];
         uint8_t b[BANKL_TRK_BYTES];
         bank_midi_blank(b, k);
-        for (i = 0; i < P_COUNT; i++) t->p[i] = (int16_t)((int32_t)b[i] - 64);
+        for (i = 0; i < P_COUNT; i++) t->p[i] = (int16_t)(i < P_LSLEW ? (int32_t)b[i] - 64 : i >= P_E0 ? (int32_t)b[i - (P_COUNT - P_COUNT_PRE_LFOB)] - 64 : TP[i].def);
         t->eng_req = t->engine = ENGI_MIDI;
         t->preset = 0; t->user = 0; t->user_native = 0; t->mpc_octave = 0;
         for (i = 0; i < NSTEP; i++) step_clear(&t->step[i]);
@@ -1110,7 +1112,7 @@ static int template_used(void) { return tmpl.magic == TMPL_MAGIC && tmpl.size ==
 /* a stored template (len bytes, as tmpl_t is laid out) is today's: its size and magic, valid tones */
 static uint32_t tmpl_param_count(uint32_t len)   /* (TPLJ, TPLI: a 16-byte master; TPLH none) */
 {
-    return len==sizeof(tmpl_t)?P_COUNT:len==sizeof(tmpl_t)-PROJ_TRK*2u*(P_COUNT-122u)?122u:len==sizeof(tmpl_t)+PROJ_TRK*2u*(PROJ_CUT_NP-P_COUNT)?PROJ_CUT_NP:
+    return len==sizeof(tmpl_t)?P_COUNT:len==sizeof(tmpl_t)-PROJ_TRK*2u*(P_COUNT-P_COUNT_PRE_LFOB)?P_COUNT_PRE_LFOB:len==sizeof(tmpl_t)-PROJ_TRK*2u*(P_COUNT-122u)?122u:len==sizeof(tmpl_t)-PROJ_TRK*2u*(P_COUNT-PROJ_CUT_NP)?PROJ_CUT_NP:
            len==sizeof(tmpl_t)-PROJ_TRK*2u*(P_COUNT-119u)-4u?119u:len==sizeof(tmpl_t)-PROJ_TRK*2u*(P_COUNT-117u)-4u?117u:
            len==sizeof(tmpl_t)-PROJ_TRK*2u*(P_COUNT-116u)-20u?116u:len==sizeof(tmpl_fx_single_t)?108u:len==sizeof(tmpl_fx_legacy_t)?104u:0u;
 }
@@ -1118,13 +1120,13 @@ static uint32_t tmpl_blob_schema(const uint8_t *b,uint32_t len)
 {
     uint32_t np=tmpl_param_count(len),size,magic;if(!np)return 0;
     memcpy(&size,b+len-8u,4);memcpy(&magic,b+len-4u,4);
-    return size==len && magic==((np==P_COUNT || np==122u)?TMPL_MAGIC:np==PROJ_CUT_NP?0x4B4C5054u:np==119u?0x4A4C5054u:np==117u?0x494C5054u:np==116u?0x484C5054u:np==108u?0x474C5054u:0x464C5054u) ? np : 0u;
+    return size==len && magic==(PROJ_CUR_NP(np)?TMPL_MAGIC:np==PROJ_CUT_NP?0x4B4C5054u:np==119u?0x4A4C5054u:np==117u?0x494C5054u:np==116u?0x484C5054u:np==108u?0x474C5054u:0x464C5054u) ? np : 0u;
 }
 static int tmpl_blob_valid(const uint8_t *b,uint32_t len)
 {
     uint32_t np=tmpl_blob_schema(b,len);
     if(!np || b[2u*PROJ_GLOBALS]>=NTRK)return 0;
-    if(np==P_COUNT || np==122u){
+    if(PROJ_CUR_NP(np)){
         int8_t oct[PROJ_TRK];uint32_t off=2u*TMPL_MPC_OCT_G;
         if(!mpc_octaves_unpack(oct,b[off]|(uint32_t)b[off+1u]<<8))return 0;
     }
@@ -1138,7 +1140,7 @@ static int tmpl_blob_valid(const uint8_t *b,uint32_t len)
     if(np>=117u){uint32_t off=(uint32_t)((int32_t)__builtin_offsetof(tmpl_t,master)-delta);
         for(uint32_t i=0;i<13u;i++)if(b[off+i]>GP[G_MFXTYPE+i].max)return 0;
         if(b[off+13u]>(np>=119u?1u:0u))return 0;
-        if(np==P_COUNT || np==122u){
+        if(PROJ_CUR_NP(np)){
             for(uint32_t i=0;i<FX_SLOTS;i++)if(b[off+14u+i]<64u-FX_TONE_MAX || b[off+14u+i]>64u+FX_TONE_MAX || b[off+17u+i])return 0;
         }else if(np==PROJ_CUT_NP){
             for(uint32_t i=14u;i<20u;i++)if(b[off+i]>127u)return 0;
@@ -1151,9 +1153,9 @@ static int tmpl_take(const uint8_t *b,uint32_t len)
     memset(&tmpl,0,sizeof tmpl);if(!tmpl_blob_valid(b,len))return 0;
     uint32_t np=tmpl_param_count(len),off=2u*PROJ_GLOBALS+2u;
     memcpy(tmpl.g,b,sizeof tmpl.g);tmpl.sel=b[2u*PROJ_GLOBALS];tmpl.ntrk=b[2u*PROJ_GLOBALS+1u]<=NTRK?b[2u*PROJ_GLOBALS+1u]:0u;
-    if(np!=P_COUNT && np!=122u)tmpl.g[TMPL_MPC_OCT_G]=0;
+    if(!PROJ_CUR_NP(np))tmpl.g[TMPL_MPC_OCT_G]=0;
     for(uint32_t k=0;k<PROJ_TRK;k++){
-        int16_t def[P_COUNT],values[PROJ_CUT_NP];tmpl.t[k].engine=b[off++];tmpl.t[k].preset=b[off++];
+        int16_t def[P_COUNT],values[PROJ_NP_MAX];tmpl.t[k].engine=b[off++];tmpl.t[k].preset=b[off++];
         for(uint32_t i=0;i<P_COUNT;i++)def[i]=param_desc_of(tmpl.t[k].engine%NENGINES,i)->def;
         memcpy(values,b+off,np*2u);off+=np*2u;params_by_count(tmpl.t[k].p,values,np,def);
         if(np==PROJ_CUT_NP)tmpl.t[k].p[P_STRUM]=tmpl.t[k].p[P_STROKE]=0;
@@ -1164,7 +1166,7 @@ static int tmpl_take(const uint8_t *b,uint32_t len)
     tmpl.master[12]=np>=117u?b[off+native+12u]:(uint8_t)GP[G_FXRETURN].def;if(tmpl.master[12]>127u)return 0;
     tmpl.master[13]=np>=119u?b[off+native+13u]:0;
     for(uint32_t i=0;i<FX_SLOTS;i++)
-        tmpl.master[14u+i]=(np==P_COUNT || np==122u)?b[off+native+14u+i]:(uint8_t)(64+(np==PROJ_CUT_NP?proj_tone_of_cuts(b[off+native+14u+i],b[off+native+17u+i]):0));
+        tmpl.master[14u+i]=PROJ_CUR_NP(np)?b[off+native+14u+i]:(uint8_t)(64+(np==PROJ_CUT_NP?proj_tone_of_cuts(b[off+native+14u+i],b[off+native+17u+i]):0));
     tmpl.magic=TMPL_MAGIC;tmpl.size=sizeof tmpl;
     for(uint32_t k=0;k<PROJ_TRK;k++)if(!fm6_fn_ok(tmpl.fm6_fn[k]))memcpy(tmpl.fm6_fn[k],FM6_FNDEF,FM6_NFN);
     return 1;

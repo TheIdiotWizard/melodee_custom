@@ -18,9 +18,9 @@
  * declicks it); one of the part's own is restarted in place, as before. Extra UNISON
  * voices only start when there is room. */
 static uint32_t vage;                                   /* voice ages: one clock for every part */
-static int32_t lfo_wave(track_t *t, uint32_t ph)
+static int32_t lfo_wave_of(uint32_t wave, uint32_t ph, uint32_t rnd)
 {
-    switch (t->p[P_LWAVE]) {
+    switch (wave) {
     case 1:
         return osc_tri(ph);
     case 2:
@@ -28,11 +28,12 @@ static int32_t lfo_wave(track_t *t, uint32_t ph)
     case 3:
         return ph < 0x80000000u ? 32767 : -32767;
     case 4:
-        return (int32_t)(t->lfo_rnd >> 16) - 32768;
+        return (int32_t)(rnd >> 16) - 32768;
     default:
         return osc_sine(ph);
     }
 }
+static int32_t lfo_wave(track_t *t, uint32_t ph) { return lfo_wave_of((uint32_t)t->p[P_LWAVE], ph, t->lfo_rnd); }
 
 /* the S&H value of a new LFO cycle. Parts 1..3 draw it from the shared generator (rng); part 4 has its
  * own xorshift, so the shared sequence, which also seeds the engines' noise (PHYS, VOICE, ..), does not
@@ -71,21 +72,58 @@ static __attribute__((noinline)) uint32_t lfo_sync_inc(const track_t *t)   /* (n
     return inc;
 }
 
+/* SLEW: a one-pole glide of an LFO's value toward its new one each block, the time as ENV's (ENV_EXP: SLEW 1 a block or
+ * two, 127 about two seconds); 0 = none, the value as it was (bit-identical to before SLEW) */
+static int32_t lfo_slew(int32_t *state, int32_t target, int32_t slew)
+{
+    if (!slew)
+        return *state = target;
+    *state += mulq16(target - *state, (int32_t)ENV_EXP[slew & 127]);
+    return *state;
+}
+/* LFO B is the matrix's LFO B source only: its own RATE and WAVE (and S&H draw), free running, restarted with LFO A's
+ * phrase start (TRIG NOTE), no FADE, SYNC or POL: bipolar. Computed only while a slot uses it */
+static int lfo2_used(const track_t *t)
+{
+    for (uint32_t k = 0; k < 4u; k++)
+        if (t->p[P_M1SRC + 3u * k] == MS_LFO2 && t->p[P_M1AMT + 3u * k] && t->p[P_M1DST + 3u * k])
+            return 1;
+    return 0;
+}
+static void track_lfo2_tick(track_t *t)
+{
+    uint32_t old = t->lfo2_ph;
+    t->lfo2_ph += LFO_INC[t->p[P_L2RATE] & 127];
+    if (!lfo2_used(t))
+        return;
+    if (t->lfo2_ph < old) {                             /* (its own xorshift: the shared generator is not touched) */
+        uint32_t r = t->lfo2_rnd ? t->lfo2_rnd : 0x9E3779B9u;
+        r ^= r << 13;
+        r ^= r >> 17;
+        r ^= r << 5;
+        t->lfo2_rnd = r;
+    }
+    t->lfo2_val = lfo_slew(&t->lfo2_sl, lfo_wave_of((uint32_t)t->p[P_L2WAVE], t->lfo2_ph, t->lfo2_rnd), t->p[P_LSLEW]);
+}
+
 static void track_lfo_tick(track_t *t)
 {
     uint32_t old = t->lfo_ph;
+    int32_t v;
     t->lfo_ph += t->p[P_LSYNC] ? lfo_sync_inc(t) : LFO_INC[t->p[P_LRATE] & 127];
     if (t->lfo_ph < old) {
         t->lfo_prev = (int16_t)mod_sh(t);               /* mod.c SLEW: it glides on from there */
         t->lfo_rnd = lfo_rand(t);
     }
-    t->lfo_val = lfo_wave(t, t->lfo_ph);
+    v = lfo_wave(t, t->lfo_ph);
     if (t->p[P_LPOL])                                   /* UNI: 0..+1 (the depths reach as far, one way only) */
-        t->lfo_val = (t->lfo_val + 32768) >> 1;
+        v = (v + 32768) >> 1;
+    t->lfo_val = lfo_slew(&t->lfo_sl, v, t->p[P_LSLEW]);
     if (t->lfo_fade < 32767) {
         int32_t step = (int32_t)(ENV_LIN[t->p[P_LFADE] & 127] >> 9);
         t->lfo_fade = t->p[P_LFADE] ? clamp(t->lfo_fade + (step ? step : 1), 0, 32767) : 32767;
     }
+    track_lfo2_tick(t);
 }
 
 static uint32_t capacity_steals,admission_rejections;
@@ -533,8 +571,10 @@ static void trk_note_on_work(track_t *t, uint32_t note, uint32_t vel)
     for (i = 0; i < NVOICE; i++)
         any |= t->v[i].gate;
     if (!any) {                                        /* fresh phrase: LFO retrigger (TRIG NOTE) and fade */
-        if (!t->p[P_LTRIG])
+        if (!t->p[P_LTRIG]) {
             t->lfo_ph = (uint32_t)t->p[P_LPHASE] << 25;
+            t->lfo2_ph = 0;
+        }
         t->lfo_fade = 0;
     }
     if (mode == V_POLY) {

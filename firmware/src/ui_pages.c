@@ -340,6 +340,25 @@ static void pv_env(int32_t h)
         }
     }
 #undef PVY
+    if (pv.slice0 == 0 && (pg->id[0] == P_ATK || pg->id[0] == P_ATK2)) {   /* where it goes, as a chip (ENV DEST's amounts) */
+        const track_t *t = TSEL;
+        char dst[24];
+        uint32_t n = 0;
+        dst[0] = 0;
+        if (pg->id[0] == P_ATK) {                       /* ENV: the amplitude always, and PIT */
+            str_cpy(dst, "Amp", sizeof dst);
+            if (t->p[P_ED_PIT]) str_cpy(dst + 3, " + Pitch", sizeof dst - 3u);
+        } else {                                        /* ENV 2: FLT and SHP (all four 0: it follows ENV) */
+            if (t->p[P_ED_FLT]) { str_cpy(dst, "Filter", sizeof dst); n = 6; }
+            if (t->p[P_ED_SHP]) str_cpy(dst + n, n ? " + Shape" : "Shape", sizeof dst - n);
+            if (!t->p[P_ED_FLT] && !t->p[P_ED_SHP]) str_cpy(dst, "No target", sizeof dst);
+        }
+        int32_t cw = text_w(TY_LB, dst) + 30, cx = PV_PANEL_W - cw - 8;
+        uint16_t dc = T_KNOB(2), cb = ux_mix(T_PANEL, dc, 20);
+        cv_rrect(cx, 6, cw, 24, 6, cb, T_PANEL);
+        cv_icon_mid(cx + 4, 18, 12, ICON_X_RIGHT, dc, cb);
+        cv_text_on(cx + 18, ty_y(18, TY_LB), TY_LB, dst, dc, cb);
+    }
 }
 /* LFO: two cycles from its phase, its reach dashed (the fade in, then the depth), the zero line; where it goes (the
  * strongest of LFO DEST's) as a chip at the top left (its rate: the strip) */

@@ -42,7 +42,22 @@ _Static_assert(BANK_FN_OFF + 4u + PROJ_TRK * FM6_NFN <= BANK_STORE_SIZE - 4u, "b
 #define BANKL_FN_OFF (BANKL_MOTION_OFF + MOTION_MAX)
 #define BANKL_REC_OFF (BANKL_FN_OFF + 4u + PROJ_TRK * FM6_NFN)
 #define BANKL_TRK_OFF (BANKL_REC_OFF + PROJ_REC_DIR_BYTES)
-#define BANKL_TRK_BYTES (P_COUNT + 1u)                  /* the parameters + 64, the MPC octave + 3 */
+#define BANKL_TRK_BYTES (P_COUNT_PRE_LFOB + 1u)         /* the parameters + 64, the MPC octave + 3: as laid out before LFO B
+                                                         * (P_LSLEW, P_L2RATE, P_L2WAVE are not kept for a MIDI-only track) */
+/* a MIDI-only track's block <-> the track's parameters (the three LFO B ids: their defaults) */
+static void bank_trk_from_wire(int16_t *p, const uint8_t *b)
+{
+    for (uint32_t i = 0; i < P_COUNT; i++) {
+        const param_desc_t *d = param_desc_of(ENGI_MIDI, i);
+        int32_t v = i < P_LSLEW ? (int32_t)b[i] - 64 : i >= P_E0 ? (int32_t)b[i - (P_COUNT - P_COUNT_PRE_LFOB)] - 64 : d->def;
+        p[i] = param_reserved(i) ? 0 : (int16_t)clamp(v, d->min, d->max);
+    }
+}
+static void bank_trk_to_wire(uint8_t *b, const int16_t *p)
+{
+    for (uint32_t i = 0; i < P_COUNT_PRE_LFOB; i++)
+        b[i] = (uint8_t)(p[i < P_LSLEW ? i : i + (P_COUNT - P_COUNT_PRE_LFOB)] + 64);
+}
 #define BANKL_STEPS_OFF (BANKL_TRK_OFF + NMIDI * BANKL_TRK_BYTES)
 #define BANKM_SONG_BYTES (4u + CHAIN_ROWS * (NTRK + 1u))
 #define BANKN_FX_BYTES (CHAIN_ROWS * CHAIN_FX_EVENTS * 3u)
@@ -97,7 +112,7 @@ static void bank_capture_kind(int runtime)
         if (j == bank_sound_count && j < CHAIN_SOUNDS) bank_sound_ids[bank_sound_count++] = (uint8_t)id;
     }
     bank_sounds = bank_sound_count != 0;
-    if (bank_sounds) bank_sound_bytes = BANKO_HEAD_BYTES + bank_sound_count * sizeof(song_sound_t);
+    if (bank_sounds) bank_sound_bytes = BANKO_HEAD_BYTES + bank_sound_count * SOUND_WIRE;
     bank_songfx = bank_sounds;
     if (runtime) for (uint32_t r = 0; r < chain_config.count && r < CHAIN_ROWS; r++)
         if (chain_fx_count(r)) bank_songfx = 1;
@@ -139,11 +154,13 @@ static uint32_t bank_rec_count(const project_t *q, uint32_t owner)
 static void bank_midi_blank(uint8_t *b, uint32_t k)
 {
     const preset_t *pr = eng_preset(ENGINES[ENGI_MIDI], 0);
+    int16_t p[P_COUNT];
     for (uint32_t i = 0; i < P_COUNT; i++)
-        b[i] = (uint8_t)((i >= P_E0 ? (i == P_E0 ? (int16_t)(k + 1u) : pr->e[i - P_E0]) :
-                          param_reserved(i) || param_fx_send(i) ? 0 : TP[i].def) + 64);
+        p[i] = i >= P_E0 ? (i == P_E0 ? (int16_t)(k + 1u) : pr->e[i - P_E0]) :
+               param_reserved(i) || param_fx_send(i) ? 0 : TP[i].def;
+    bank_trk_to_wire(b, p);
     b[P_FXTYPE] = b[P_FX2TYPE] = b[P_FX3TYPE] = (uint8_t)(FX_OFF + 64);
-    b[P_COUNT] = 3u;
+    b[P_COUNT_PRE_LFOB] = 3u;
 }
 static int bankl_pack_tail(uint8_t *raw, const project_t *q)   /* runtime only (cap_map) */
 {
@@ -153,12 +170,12 @@ static int bankl_pack_tail(uint8_t *raw, const project_t *q)   /* runtime only (
     if (pos + NTRK > BANK_TAIL_SIZE - 4u) { bank_too_full = 1; motion_unguard(f); return 0; }
     if (bank_sounds) {
         uint8_t *out = raw + bank_sound_off();
-        out[0] = bank_sound_count; out[1] = P_COUNT;
-        out[2] = (uint8_t)sizeof(song_sound_t); out[3] = (uint8_t)(sizeof(song_sound_t) >> 8);
+        out[0] = bank_sound_count; out[1] = P_COUNT_PRE_LFOB;
+        out[2] = (uint8_t)SOUND_WIRE; out[3] = (uint8_t)(SOUND_WIRE >> 8);
         for (uint32_t j = 0; j < bank_sound_count; j++) {
             const song_sound_t *sound = song_sound_get(bank_sound_ids[j]);
             if (!sound || !song_sound_valid(sound)) { motion_unguard(f); return 0; }
-            memcpy(out + BANKO_HEAD_BYTES + j * sizeof *sound, sound, sizeof *sound);
+            song_sound_to_wire(out + BANKO_HEAD_BYTES + j * SOUND_WIRE, sound);
         }
         for (uint32_t r = 0; r < chain_config.count; r++) for (uint32_t k = 0; k < NTRK; k++) {
             uint32_t src = cap_map(k), id = src < NTRK ? chain_config.sound[r][src] : 0;
@@ -219,12 +236,13 @@ static int bankl_pack_tail(uint8_t *raw, const project_t *q)   /* runtime only (
             uint8_t *b = raw + BT(BL.trk) + (k - PROJ_TRK) * BANKL_TRK_BYTES;
             if (!t) bank_midi_blank(b, k);
             else {
+                int16_t base[P_COUNT];
                 for (uint32_t i = 0; i < P_COUNT; i++) {
-                    int16_t v = motion_base_value(t, i);
-                    if (v < -64 || v > 127) { motion_unguard(f); return 0; }
-                    b[i] = (uint8_t)(v + 64);
+                    base[i] = motion_base_value(t, i);
+                    if (base[i] < -64 || base[i] > 127) { motion_unguard(f); return 0; }
                 }
-                b[P_COUNT] = (uint8_t)(clamp(t->mpc_octave, -3, 3) + 3);
+                bank_trk_to_wire(b, base);
+                b[P_COUNT_PRE_LFOB] = (uint8_t)(clamp(t->mpc_octave, -3, 3) + 3);
             }
         }
         for (uint32_t r = 0; r < CHAIN_LEGACY_ROWS; r++) {
@@ -251,7 +269,7 @@ static uint32_t pattern_room(void)
 {
     uint32_t fixed = BT(BANKP_STEPS_OFF) + BANKM_SONG_BYTES + BANKN_FX_BYTES + 2u * NTRK + 4u;
     if (pattern_sounds_any()) fixed += BANKQ_PATTERN_BYTES;
-    if (song_sound_count) fixed += BANKO_HEAD_BYTES + song_sound_count * (uint32_t)sizeof(song_sound_t);
+    if (song_sound_count) fixed += BANKO_HEAD_BYTES + song_sound_count * (uint32_t)SOUND_WIRE;
     return fixed < BANK_TAIL_SIZE ? BANK_TAIL_SIZE - fixed : 0u;
 }
 /* the music fits FBKK, the dense four-part record of before 16 patterns: the parts' banks past NPAT_V1 empty, none
@@ -374,7 +392,7 @@ static int bankl_tail_valid(const uint8_t *raw)
     if (bank_sounds) {
         const uint8_t *in = raw + bank_sound_off();
         uint32_t count = in[0], size = in[2] | (uint32_t)in[3] << 8;
-        if (!count || count > CHAIN_SOUNDS || in[1] != P_COUNT || size != sizeof(song_sound_t)) return 0;
+        if (!count || count > CHAIN_SOUNDS || in[1] != P_COUNT_PRE_LFOB || size != SOUND_WIRE) return 0;
         bank_sound_bytes = BANKO_HEAD_BYTES + count * size;
         if (bank_sound_off() + bank_sound_bytes + (bank_patterns ? BANKQ_PATTERN_BYTES : 0u) + NTRK * BL.mask > BANK_TAIL_SIZE - 4u) return 0;
         uint8_t used[CHAIN_SOUNDS] = {0};
@@ -382,8 +400,7 @@ static int bankl_tail_valid(const uint8_t *raw)
             uint32_t id = in[4u + r * NTRK + k];
             if (id > count || (r >= raw[BT(BL.steps)] && id)) return 0;
             if (id) {
-                const song_sound_t *sound = (const song_sound_t *)(in + BANKO_HEAD_BYTES + (id - 1u) * size);
-                if (k >= NPART && sound->engine != ENGI_MIDI) return 0;
+                if (k >= NPART && in[BANKO_HEAD_BYTES + (id - 1u) * size + P_COUNT_PRE_LFOB] != ENGI_MIDI) return 0;
                 used[id-1u] = 1;
             }
         }
@@ -394,14 +411,16 @@ static int bankl_tail_valid(const uint8_t *raw)
                 uint32_t id = ids[k * NPAT + b];
                 if (id > count || (b >= trk_npat(k) && id)) return 0;
                 if (!id) continue;
-                const song_sound_t *sound = (const song_sound_t *)(in + BANKO_HEAD_BYTES + (id - 1u) * size);
-                if (k >= NPART && sound->engine != ENGI_MIDI) return 0;
+                if (k >= NPART && in[BANKO_HEAD_BYTES + (id - 1u) * size + P_COUNT_PRE_LFOB] != ENGI_MIDI) return 0;
                 used[id - 1u] = 1; any = 1;
             }
             if (!any) return 0;
         }
-        for (uint32_t j = 0; j < count; j++)
-            if (!used[j] || !song_sound_valid((const song_sound_t *)(in + BANKO_HEAD_BYTES + j * size))) return 0;
+        for (uint32_t j = 0; j < count; j++) {
+            song_sound_t sound;
+            song_sound_from_wire(&sound, in + BANKO_HEAD_BYTES + j * size);
+            if (!used[j] || !song_sound_valid(&sound)) return 0;
+        }
     }
     uint32_t pos = BT(bank_steps_off());
     if (!bank_song64 && proj_scratch.parts <= PROJ_TRK) return 0;
@@ -451,8 +470,8 @@ static int bankl_tail_valid(const uint8_t *raw)
         }
         if (k >= PROJ_TRK) {
             const uint8_t *b = raw + BT(BL.trk) + (k - PROJ_TRK) * BANKL_TRK_BYTES;
-            for (uint32_t i = 0; i < P_COUNT; i++) if (b[i] > 191u) return 0;
-            if (b[P_COUNT] > 6u) return 0;
+            for (uint32_t i = 0; i < P_COUNT_PRE_LFOB; i++) if (b[i] > 191u) return 0;
+            if (b[P_COUNT_PRE_LFOB] > 6u) return 0;
         }
     }
     for (; pos < BANK_TAIL_SIZE - 4u; pos++) if (raw[pos]) return 0;
@@ -537,7 +556,7 @@ static void bankl_restore_tail(const uint8_t *raw)
         const uint8_t *in = raw + bank_sound_off();
         song_sound_count = in[0];
         memcpy(chain_config.sound, in + 4u, CHAIN_ROWS * NTRK);
-        memcpy(song_sound_pool(), in + BANKO_HEAD_BYTES, song_sound_count * sizeof(song_sound_t));
+        for (uint32_t j = 0; j < song_sound_count; j++) song_sound_from_wire(song_sound_pool() + j, in + BANKO_HEAD_BYTES + j * SOUND_WIRE);
     } else { song_sound_count = 0; resource_release(RES_SONG_SOUNDS); }
     if (bank_patterns) memcpy(pattern_sound, raw + bank_pattern_off(), sizeof pattern_sound);
     song_base_reserved = 0;
@@ -549,11 +568,8 @@ static void bankl_restore_tail(const uint8_t *raw)
         pos += BL.mask;
         if (k >= PROJ_TRK) {                            /* (project_restore_runtime made it a blank MIDI Track) */
             const uint8_t *b = raw + BT(BL.trk) + (k - PROJ_TRK) * BANKL_TRK_BYTES;
-            for (uint32_t i = 0; i < P_COUNT; i++) {
-                const param_desc_t *d = param_desc_of(ENGI_MIDI, i);
-                t->p[i] = param_reserved(i) ? 0 : (int16_t)clamp((int32_t)b[i] - 64, d->min, d->max);
-            }
-            t->mpc_octave = (int8_t)((int32_t)b[P_COUNT] - 3);
+            bank_trk_from_wire(t->p, b);
+            t->mpc_octave = (int8_t)((int32_t)b[P_COUNT_PRE_LFOB] - 3);
         }
         t->pattern = raw[k]; t->pattern_next = 0xff; t->pattern_gen++;
         for (uint32_t b = 0; b < trk_npat(k); b++) {     /* (an older record's banks past its NPAT_V1: empty) */

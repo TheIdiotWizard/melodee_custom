@@ -9,6 +9,24 @@ typedef struct {
     union { uint8_t fm[FP_SIZE + 1u]; cz_patch_t cz; p5_patch_t p5; drum_patch_t drum; } patch;
 } song_sound_t;
 _Static_assert(sizeof(song_sound_t) == P_COUNT + 22u + FP_SIZE + 1u, "song sound byte layout");
+/* A bank record (pattern_store.c) keeps song sounds as the stores before LFO B laid them out: P_COUNT_PRE_LFOB parameter
+ * bytes (no P_LSLEW, P_L2RATE, P_L2WAVE), then the rest. The new three read as their defaults, and are not kept there */
+#define SOUND_WIRE (sizeof(song_sound_t) - (P_COUNT - P_COUNT_PRE_LFOB))
+static void song_sound_to_wire(uint8_t *w, const song_sound_t *s)
+{
+    uint32_t i;
+    for (i = 0; i < P_LSLEW; i++) w[i] = s->p[i];
+    for (i = 0; i < 8u; i++) w[P_LSLEW + i] = s->p[P_E0 + i];
+    memcpy(w + P_COUNT_PRE_LFOB, &s->engine, sizeof *s - P_COUNT);
+}
+static void song_sound_from_wire(song_sound_t *s, const uint8_t *w)
+{
+    uint32_t i;
+    for (i = 0; i < P_LSLEW; i++) s->p[i] = w[i];
+    for (i = P_LSLEW; i < P_E0; i++) s->p[i] = (uint8_t)(TP[i].def + 64);
+    for (i = 0; i < 8u; i++) s->p[P_E0 + i] = w[P_LSLEW + i];
+    memcpy(&s->engine, w + P_COUNT_PRE_LFOB, sizeof *s - P_COUNT);
+}
 static uint8_t song_sound_count, song_base_reserved;
 /* Pattern assignments share immutable snapshots with Song, but own their IDs. */
 static uint8_t pattern_sound[NTRK][NPAT];

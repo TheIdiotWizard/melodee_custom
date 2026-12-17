@@ -443,7 +443,7 @@ static int strum_storage(void)
     int bad=check("strum project serializes",proj_pack(&old,&proj_scratch));
     uint32_t src=68, dst=68;
     for(uint32_t k=0;k<NPART;k++) {
-        memmove(old.raw+dst,old.raw+src,114);dst+=114;src+=116;
+        memmove(old.raw+dst,old.raw+src,114);dst+=114;src+=119;   /* (the strum, stroke and LFO B's three: 122 parameters) */
         uint32_t tail=8+2+NSTEP*8;
         memmove(old.raw+dst,old.raw+src,tail);dst+=tail;src+=tail;
     }
@@ -465,7 +465,7 @@ static int strum_storage(void)
     src=dst=2*PROJ_GLOBALS+2;
     for(uint32_t k=0;k<NPART;k++) {
         uint32_t head=2+114*2;
-        memmove(blob+dst,blob+src,head);dst+=head;src+=head+4;
+        memmove(blob+dst,blob+src,head);dst+=head;src+=head+10;
         memmove(blob+dst,blob+src,16);dst+=16;src+=16;
     }
     memmove(blob+dst,blob+src,sizeof tmpl-src);

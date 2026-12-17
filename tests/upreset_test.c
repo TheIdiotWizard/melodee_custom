@@ -211,15 +211,15 @@ int main(void)
     /* map by count: a record from a build with 2 parameters fewer */
     for (i = 0; i < P_COUNT; i++)
         def[i] = (int16_t)(1000 + i);
-    r.np = P_COUNT - 2u;
+    r.np = P_COUNT - 5u;                            /* (122: before the chord strum and LFO B; 125 is the retired two-cut layout) */
     for (i = 0; i < P_COUNT; i++)
         up_set_value(&r, i, (int16_t)i);
     up_params(&r, v, def);
     ok = 1;
     for (i = 0; i < P_E0; i++)
-        ok &= v[i] == mapped_value(i, i < P_E0 - 2u ? (int16_t)i : def[i]);
+        ok &= v[i] == mapped_value(i, i < P_E0 - 5u ? (int16_t)i : def[i]);
     for (i = 0; i < 8u; i++)
-        ok &= v[P_E0 + i] == (int16_t)(P_E0 - 2u + i);
+        ok &= v[P_E0 + i] == (int16_t)(P_E0 - 5u + i);
     bad += check("np < P_COUNT: mapped by count", ok);
     /* a record saved before the SLICER (P_COUNT 53, P_E0 45): the four SLICER parameters (just
      * before P_E0) take their defaults, everything else keeps its id */
@@ -229,7 +229,7 @@ int main(void)
         up_set_value(&r, i, (int16_t)i);
     up_params(&r, v, def);
     ok = P_RESERVED45 == 45 && P_DRMFMT + 1 == P_M1SRC && P_M4AMT + 1 == P_FM1_ATK && P_FM4_LEVEL + 1 == P_CHRD &&
-         P_VOIC + 1 == P_MPCDEG && P_MPCDEG + 1 == P_LN0 && P_LN7 + 1 == P_LSYNC && P_SPRD + 1 == P_FXTYPE && P_FX3CHAR + 1 == P_FXSEND && P_FXSEND + 1 == P_FXSEND2 && P_FXSEND2 + 1 == P_FXSEND3 && P_FXSEND3 + 1 == P_FXTONE && P_FX3TONE + 1 == P_STRUM && P_STRUM + 1 == P_STROKE && P_STROKE + 1 == P_E0 && P_E0 == 116 && P_COUNT == 124;
+         P_VOIC + 1 == P_MPCDEG && P_MPCDEG + 1 == P_LN0 && P_LN7 + 1 == P_LSYNC && P_SPRD + 1 == P_FXTYPE && P_FX3CHAR + 1 == P_FXSEND && P_FXSEND + 1 == P_FXSEND2 && P_FXSEND2 + 1 == P_FXSEND3 && P_FXSEND3 + 1 == P_FXTONE && P_FX3TONE + 1 == P_STRUM && P_STRUM + 1 == P_STROKE && P_STROKE + 1 == P_LSLEW && P_LSLEW + 1 == P_L2RATE && P_L2RATE + 1 == P_L2WAVE && P_L2WAVE + 1 == P_E0 && P_E0 == 119 && P_COUNT == 127;
     for (i = 0; i < 45u; i++)
         ok &= v[i] == (int16_t)i;
     for (i = P_RESERVED45; i < P_E0; i++)
