@@ -2132,7 +2132,7 @@ function makeMockDevice(opt = {}) {
         P("BELL", [6, 0, 80, 50, 0, 0, 0, 0], [0, 95, 0, 90], 0),
         P("WIRE", [4, 7, 70, 40, 7, 0, 0, 0], [10, 80, 80, 60], 0)] },
     { name: "LOFI", titles: ["CHIP", "MOTN"],   /* 3: LOFI, Felucca's (restored; SID's while it shipped) */
-      edit: [D("CHIP", F.ENUM, 0, 4, 0, ["4BIT", "4B/2", "8BIT", "1BIT", "STEP"]), D("WAVE", F.ENUM, 0, 4, 0, ["PLS", "TRI", "SAW", "NOIS", "WRAM"]), D("DUTY", F.INT, 0, 127, 64), D("CRSH", F.PCT, 0, 127, 0), D("SWP", F.PCT, 0, 127, 0), D("VIB", F.PCT, 0, 127, 0), D("ARP", F.ENUM, 0, 3, 0, ["OFF", "OCT", "MAJ", "MIN"]), D("TONE", F.PCT, 0, 127, 127)],
+      edit: [D("CHIP", F.ENUM, 0, 4, 0, ["4BIT", "4B/2", "8BIT", "1BIT", "STEP"]), D("WAVE", F.ENUM, 0, 4, 0, ["PLS", "TRI", "SAW", "NOIS", "WRAM"]), D("DUTY", F.INT, 0, 127, 64), D("CRSH", F.PCT, 0, 127, 0), D("SWP", F.INT, 0, 127, 0), D("VIB", F.PCT, 0, 127, 0), D("ARP", F.ENUM, 0, 3, 0, ["OFF", "OCT", "MAJ", "MIN"]), D("TONE", F.PCT, 0, 127, 127)],
       presets: [P("PULSE LD", [0, 0, 32, 0, 0, 20, 0, 127], [0, 60, 90, 30], 1),
         P("WAVE BASS", [1, 1, 0, 0, 0, 0, 0, 90], [0, 50, 70, 20], 1),
         P("ARP 8BIT", [2, 0, 96, 0, 0, 0, 2, 110], [0, 60, 80, 40], 0),
